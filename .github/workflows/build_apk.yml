@@ -32,12 +32,16 @@ jobs:
 
       - name: Lấy khoá ký (từ Secrets, không nằm trong mã nguồn)
         env:
+          LA_TAG: ${{ github.ref_type == 'tag' }}
           KHOA_KY_BASE64: ${{ secrets.KHOA_KY_BASE64 }}
           MAT_KHAU_KY: ${{ secrets.MAT_KHAU_KY }}
         run: |
           if [ -n "$KHOA_KY_BASE64" ]; then
             echo "$KHOA_KY_BASE64" | base64 -d > android_native/dich.jks
             printf 'matKhau=%s\nbietDanh=dich\n' "$MAT_KHAU_KY" > android_native/khoa.properties
+          elif [ "$LA_TAG" = "true" ]; then
+            echo "::error::Phát hành (tag) cần Secrets KHOA_KY_BASE64 và MAT_KHAU_KY, không phát hành bản ký khoá debug"
+            exit 1
           else
             echo "Chưa có Secrets KHOA_KY_BASE64 → build bằng khoá debug"
           fi
@@ -64,3 +68,32 @@ jobs:
         with:
           name: dich-song-ngu-apk
           path: build/app/outputs/flutter-apk/app-*-release.apk
+
+  # Đẩy tag dạng v1.2.3 → tự tạo trang Releases kèm 3 file APK (đã ký khoá chính thức).
+  phat_hanh:
+    needs: build
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # chỉ job này được tạo Releases
+    steps:
+      - name: Lấy code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: Lấy APK vừa build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: dich-song-ngu-apk
+          path: apk
+
+      - name: Đặt tên file và tạo Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          V="${TAG#v}"
+          mkdir -p phat
+          for a in arm64-v8a armeabi-v7a x86_64; do cp "apk/app-$a-release.apk" "phat/NgheDich01-$V-$a.apk"; done
+          NOTE=".github/phat-hanh/$TAG.md"
+          if [ -f "$NOTE" ]; then GHICHU=(--notes-file "$NOTE"); else GHICHU=(--generate-notes); fi
+          gh release create "$TAG" phat/*.apk --title "Nghe Dịch 01 — $V" "${GHICHU[@]}"
