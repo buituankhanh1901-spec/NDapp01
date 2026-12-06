@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.7.3.10: biểu tượng động cho màn chờ hệ thống (Android 12+): logo + 2 vòng vàng toả, 15 khung / 1 giây, lặp khi máy khởi động chậm -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/cho_00" android:duration="67" />
+    <item android:drawable="@drawable/cho_01" android:duration="67" />
+    <item android:drawable="@drawable/cho_02" android:duration="67" />
+    <item android:drawable="@drawable/cho_03" android:duration="67" />
+    <item android:drawable="@drawable/cho_04" android:duration="67" />
+    <item android:drawable="@drawable/cho_05" android:duration="67" />
+    <item android:drawable="@drawable/cho_06" android:duration="67" />
+    <item android:drawable="@drawable/cho_07" android:duration="67" />
+    <item android:drawable="@drawable/cho_08" android:duration="67" />
+    <item android:drawable="@drawable/cho_09" android:duration="67" />
+    <item android:drawable="@drawable/cho_10" android:duration="67" />
+    <item android:drawable="@drawable/cho_11" android:duration="67" />
+    <item android:drawable="@drawable/cho_12" android:duration="67" />
+    <item android:drawable="@drawable/cho_13" android:duration="67" />
+    <item android:drawable="@drawable/cho_14" android:duration="67" />
+</animation-list>

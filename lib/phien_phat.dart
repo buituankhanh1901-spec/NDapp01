@@ -1,0 +1,519 @@
+// PHIÊN PHÁT CHUNG (1.6.6): trình phát sống ngoài màn phát để rời màn vẫn xem tiếp ở thanh phát nhỏ,
+// cùng hàng chờ, hẹn giờ tắt, tốc độ, bật/tắt phụ đề, bỏ qua đoạn tài trợ.
+//
+// LỖI DỰ KIẾN (bài kiểm tra: test/phien_phat_test.dart, mã S…):
+//  S1 mở lại đúng video đang phát (chạm thanh nhỏ) → dùng lại trình phát, không tải lại, không phát lại từ đầu
+//  S2 mở video khác → đóng trình phát cũ (không 2 tiếng chồng nhau) và dừng dịch video cũ (phần đã dịch vẫn lưu)
+//  S3 rời màn phát khi đang dùng trình phát chính thức (YouTube) → đóng hẳn (khung đó không sống được ngoài màn)
+//  S4 hết video: còn hàng chờ → phát video kế; hẹn giờ "hết video" → dừng, không phát tiếp
+//  S5 hẹn giờ tắt tới giờ → tạm dừng; đổi hẹn giờ → huỷ hẹn cũ
+//  S6 bỏ qua đoạn tài trợ: mỗi đoạn chỉ bỏ một lần (bấm Hoàn tác thì không nhảy lại); tua vào giữa đoạn vẫn nhảy qua
+//  S7 tốc độ, bật/tắt phụ đề, bỏ qua tài trợ nhớ cho các video sau; hẹn giờ chỉ cho lần nghe đó
+//  S8 (1.6.6.2) hết video, hàng chờ trống, đang bật "Tự phát video tiếp theo" → đếm 5 giây rồi phát video liên quan đầu tiên
+//      chưa xem (có nút Huỷ); mỗi lần hết chỉ đếm một lần; ở thanh nhỏ cũng tự phát tiếp
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'kho_khoa.dart';
+import 'cau_hinh.dart' show kGiongGemini;
+import 'dich_bai.dart';
+import 'dong_co.dart' show PhuDeVideo, DongCo;
+import 'hop_den.dart';
+import 'khung_phat_goc.dart';
+import 'khung_phat_youtube.dart' show BaoHet;
+import 'trinh_phat.dart';
+import 'youtube.dart';
+
+/// Điều hướng chung (thanh phát nhỏ mở lại màn phát từ bất kỳ màn nào).
+final khoaDieuHuong = GlobalKey<NavigatorState>();
+
+class PhienPhat extends ChangeNotifier {
+  static final ban = PhienPhat._();
+  PhienPhat._();
+
+  KhungPhat? khung;
+  VideoYt? video;
+  PhuDeVideo? pd;
+  String goc = 'en', dich = 'vi';
+  int ms = 0;
+  int _soManMo = 0; // số màn phát đang mở (mở video khác từ màn phát: màn mới mở trước khi màn cũ đóng)
+  bool get manMo => _soManMo > 0;
+  final List<VideoYt> hangCho = [];
+  bool lapLai = false; // 1.7.3.8 (7): lặp lại video đang xem (hết → phát lại từ đầu)
+  bool clip = false; // 1.7.3.3: đang phát ở thẻ Clip → hết video thì lặp lại, không nhảy hàng chờ / video liên quan
+  StreamSubscription? _nghe;
+
+  // cài đặt nhớ lâu (S7)
+  double tocDo = 1;
+  bool phuDeBat = true;
+  bool canBang = false; // 1.6.6.1: cân bằng tiếng nói
+  bool hocTap = false; // 1.6.6.1: chế độ học (ẩn tiếng Việt, che một từ tiếng Anh)
+  // hẹn giờ: 0 = tắt, -1 = hết video, > 0 = số phút
+  int henGio = 0;
+  DateTime? _henLuc;
+  Timer? _hen;
+
+  final _suKien = StreamController<({String chu, String? nutChu, VoidCallback? nut})>.broadcast();
+  Stream<({String chu, String? nutChu, VoidCallback? nut})> get suKien => _suKien.stream;
+
+  // 1.6.7: lồng tiếng (phần chạy ở LongTieng.kt)
+  bool longTieng = false, tuOnDinh = true;
+  String giongLt = 'may:0', _khoaGem = '', _modelGem = '';   // 1.6.8: "may:<n>" | "gem:<Tên>"
+  List<String> dsGiongMay = const [];
+  List<String> _vongDat = const [];                          // 1.6.9: thứ tự dự phòng tự sắp (rỗng = tự tính)
+  int get soGiongMay => dsGiongMay.isEmpty ? 1 : dsGiongMay.length;
+  /// Thứ tự dự phòng đang dùng (số 1 = giọng chính).
+  List<String> get vongLt => _vongDat.isNotEmpty && _vongDat.first == giongLt ? _vongDat : vongGiongLt(giongLt, soGiongMay, true);
+  double tocGiong = 1, amGiong = 1, gocKhiNoi = 0.15;
+  Map ltTT = const {};
+  Timer? _hoiLt;
+
+  // S8
+  bool tuPhatTiep = true;
+  List<VideoYt> lienQuan = const []; // video liên quan của video đang phát (màn phát đặt vào)
+  StreamSubscription? _ngheHet;
+  bool _daBaoHet = false;
+  Timer? _demPhatTiep;
+
+  /// Màn phát đặt hàm này để chuyển sang video kế (S4) khi màn đang mở.
+  void Function(VideoYt v)? moTiepTrenMan;
+
+  KhungPhatThem? get them => khung is KhungPhatThem ? khung as KhungPhatThem : null;
+  bool get coMini => khung != null && !manMo;
+  String get id => video?.id ?? '';
+
+  Future<void> napCaiDat() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      tocDo = p.getDouble('tocDoPhat') ?? 1;
+      phuDeBat = p.getBool('phuDeBat') ?? true;
+      canBang = p.getBool('canBang') ?? false;
+      hocTap = p.getBool('hocTap') ?? false;
+      tuPhatTiep = p.getBool('tuPhatTiep') ?? true;
+      longTieng = p.getBool('longTieng') ?? false;
+      giongLt = p.getString('giongLt') ?? ((p.getBool('giongNam') ?? false) ? 'may:1' : 'may:0');   // V7: chuyển từ Nữ/Nam cũ
+      tuOnDinh = p.getBool('tuOnDinh') ?? true;
+      _vongDat = p.getStringList('vongLt') ?? const [];
+      _khoaGem = await KhoKhoa.doc(p, 'aiKhoa_gemini'); // 1.6.14 E
+      _modelGem = p.getString('gModelGemini') ?? '';
+      tocGiong = p.getDouble('tocGiong') ?? 1;
+      amGiong = p.getDouble('amGiong') ?? 1;
+      gocKhiNoi = p.getDouble('gocKhiNoi') ?? 0.15;
+      _guiCauHinhLt();
+      _bao();
+    } catch (_) {}
+  }
+
+  /// Lấy trình phát cho video [v]: cùng video đang phát → dùng lại (S1); khác → đóng cái cũ (S2).
+  KhungPhat moKhung(VideoYt v, int batDauMs, TaoKhungPhat tao) {
+    final k = khung;
+    if (k != null && video?.id == v.id) {
+      if ((v.ten.isNotEmpty)) video = v;
+      HopDen.ghi('TT', 'Mở lại video đang phát ${v.id} ở ${ms ~/ 1000}s');
+      return k;
+    }
+    _dongKhung();
+    lapLai = false; // mục 7: lặp lại chỉ cho video đang xem
+    final db = DichBai.ban;
+    if (db.tienDo.dang && db.tienDo.id.isNotEmpty && db.tienDo.id != v.id) {
+      HopDen.ghi('TT', 'Đổi sang video ${v.id} → dừng dịch video ${db.tienDo.id} (giữ phần đã dịch)');
+      db.dung();
+    }
+    video = v;
+    ms = batDauMs;
+    final kk = tao(v.id, batDauMs);
+    khung = kk;
+    final t = them;
+    if (t != null && tocDo != 1) t.tocDo(tocDo);
+    if (t != null && canBang) _guiCanBang(true);
+    _nghe = kk.viTriMs.listen(_doiViTri);
+    _daBaoHet = false;
+    lienQuan = const [];
+    _demPhatTiep?.cancel();
+    if (kk is BaoHet) _ngheHet = (kk as BaoHet).ketThuc.listen((_) => _hetVideo());
+    if (longTieng) _batLt();
+    _bao();
+    return kk;
+  }
+
+  void _doiViTri(int m) {
+    ms = m;
+    final t = them;
+    if (t != null && khung is! BaoHet) {
+      if (t.daHet) {
+        _hetVideo();
+      } else {
+        _daBaoHet = false;
+      }
+    }
+    if (coMini) _bao();
+  }
+
+  void _hetVideo() {
+    if (_daBaoHet) return; // S8: mỗi lần hết chỉ một lần
+    _daBaoHet = true;
+    if (clip || lapLai) {
+      HopDen.ghi('TT', '${clip ? 'Clip' : 'Lặp lại'}: hết → phát lại từ đầu');
+      khung?.tuaToi(0);
+      them?.chay(true);
+      _daBaoHet = false;
+      return;
+    }
+    if (henGio == -1) {
+      // S4
+      HopDen.ghi('TT', 'Hẹn giờ "hết video": dừng');
+      datHenGio(0);
+      return;
+    }
+    if (hangCho.isNotEmpty) {
+      final v = hangCho.removeAt(0);
+      HopDen.ghi('TT', 'Hết video → phát tiếp trong hàng chờ: ${v.id} (còn ${hangCho.length})');
+      _phatTiep(v);
+      return;
+    }
+    if (!tuPhatTiep) return;
+    final v = lienQuan.where((x) => x.id != id).firstOrNull;
+    if (v == null) {
+      HopDen.ghi('TT', 'Hết video, chưa có video liên quan để tự phát tiếp');
+      return;
+    }
+    HopDen.ghi('TT', 'Hết video → đếm 5 giây rồi tự phát ${v.id}');
+    _demPhatTiep?.cancel();
+    _demPhatTiep = Timer(const Duration(seconds: 5), () => _phatTiep(v));
+    _suKien.add((
+      chu: 'Phát tiếp sau 5 giây: ${v.ten}',
+      nutChu: 'Huỷ',
+      nut: () {
+        HopDen.thaoTac('Huỷ tự phát tiếp');
+        _demPhatTiep?.cancel();
+      }
+    ));
+  }
+
+  void _phatTiep(VideoYt v) {
+    final f = moTiepTrenMan;
+    if (manMo && f != null) {
+      f(v);
+    } else {
+      LichSu.ghi(video!, ms);
+      moKhung(v, 0, taoKhungMacDinh);
+      pd = null;
+      NguonThem.thongTin(v.id).then((t) {
+        if (t != null && id == v.id) lienQuan = LocVideo.loc(t.lienQuan); // để video sau nữa cũng tự phát tiếp
+      });
+    }
+  }
+
+  // ---------- 1.6.7: lồng tiếng ----------
+  /// Bật/tắt lồng tiếng (nhớ cho các video sau). Chỉ chạy với trình phát không quảng cáo.
+  Future<void> datLongTieng(bool bat) async {
+    longTieng = bat;
+    HopDen.thaoTac(bat ? 'Bật lồng tiếng' : 'Tắt lồng tiếng');
+    if (bat) {
+      _batLt();
+    } else {
+      _hoiLt?.cancel();
+      ltTT = const {};
+      DongCoKenh.goi('ltTat');
+    }
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('longTieng', bat);
+    } catch (_) {}
+  }
+
+  void _batLt() {
+    if (video == null) return;
+    final t = them;
+    if (t != null && !t.laGoc) {
+      _suKien.add((chu: 'Lồng tiếng cần trình phát không quảng cáo; video này đang dùng trình phát chính thức', nutChu: null, nut: null));
+      return;
+    }
+    _guiCauHinhLt();
+    DongCoKenh.goi('ltBat', {'id': id, 'goc': goc, 'dich': dich});
+    _hoiLt?.cancel();
+    _hoiLt = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (!longTieng) return;
+      try {
+        final r = await DongCo.kenh.invokeMethod<Map>('ltTrangThai');
+        if (r != null) {
+          ltTT = r;
+          _bao();
+        }
+      } catch (_) {}
+    });
+  }
+
+  void _guiCauHinhLt() => DongCoKenh.goi('ltCauHinh', {
+        'giong': giongLt, 'tuOnDinh': tuOnDinh, 'vong': _vongDat.isNotEmpty && _vongDat.first == giongLt ? _vongDat : <String>[], 'khoaGem': _khoaGem, 'modelGem': _modelGem,
+        'toc': tocGiong, 'amGiong': amGiong, 'gocNoi': gocKhiNoi,
+      });
+
+  bool get coKhoaGem => _khoaGem.trim().isNotEmpty;
+
+  /// 1.6.8: danh sách giọng tiếng Việt trong máy (tên kỹ thuật, chỉ để đếm và ghi hộp đen).
+  Future<void> taiDsGiongMay() async {
+    try {
+      final r = await DongCo.kenh.invokeMethod<List>('ltDsGiong');
+      dsGiongMay = (r ?? const []).map((e) => '$e').toList();
+      _bao();
+    } catch (_) {}
+  }
+
+  /// Nghe thử một giọng; trả "" nếu được, không thì lý do.
+  Future<String> ngheThuLt(String ma) async {
+    HopDen.thaoTac('Nghe thử giọng $ma');
+    try {
+      return await DongCo.kenh.invokeMethod<String>('ltNgheThu', {'giong': ma}) ?? '';
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<void> datGiongLt({String? giong, List<String>? vong, bool? tuDong, double? toc, double? am, double? goc}) async {
+    if (vong != null && vong.isNotEmpty) {                    // 1.6.9: tự sắp thứ tự — số 1 là giọng chính
+      HopDen.thaoTac('Thứ tự dự phòng: ${vong.join(' > ')}');
+      _vongDat = vong;
+      giong = vong.first;
+    } else if (giong != null && giong != giongLt) {
+      _vongDat = [giong, ...vongLt.where((x) => x != giong)];   // chạm giọng → lên số 1
+    }
+    if (giong != null && giong != giongLt) HopDen.thaoTac('Đổi giọng lồng tiếng → $giong');
+    giongLt = giong ?? giongLt;
+    tuOnDinh = tuDong ?? tuOnDinh;
+    tocGiong = toc ?? tocGiong;
+    amGiong = am ?? amGiong;
+    gocKhiNoi = goc ?? gocKhiNoi;
+    _guiCauHinhLt();
+    _bao();
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('giongLt', giongLt);
+      await p.setStringList('vongLt', _vongDat);
+      await p.setBool('tuOnDinh', tuOnDinh);
+      await p.setDouble('tocGiong', tocGiong);
+      await p.setDouble('amGiong', amGiong);
+      await p.setDouble('gocKhiNoi', gocKhiNoi);
+    } catch (_) {}
+  }
+
+  Future<void> datTuPhatTiep(bool bat) async {
+    tuPhatTiep = bat;
+    if (!bat) _demPhatTiep?.cancel();
+    HopDen.thaoTac(bat ? 'Bật tự phát tiếp' : 'Tắt tự phát tiếp');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('tuPhatTiep', bat);
+    } catch (_) {}
+  }
+
+  /// Báo lại cho các nơi đang vẽ (thanh nhỏ vừa bấm dừng / phát tiếp).
+  void baoDoi() => _bao();
+
+  /// Báo đổi; đang giữa lúc vẽ (vd màn phát mở) thì đợi vẽ xong mới báo, tránh lỗi "setState during build".
+  bool _choBao = false;
+  void _bao() {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      if (_choBao) return;
+      _choBao = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _choBao = false;
+        notifyListeners();
+      });
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// Rời màn phát: trình phát không quảng cáo thì chạy tiếp ở thanh nhỏ; trình phát chính thức thì đóng (S3).
+  void roiMan(KhungPhat cuaMan) {
+    _soManMo = (_soManMo - 1).clamp(0, 99);
+    if (!identical(cuaMan, khung)) return; // màn này đã nhường cho video khác
+    if (manMo) return;
+    moTiepTrenMan = null;
+    final t = them;
+    if (t == null || !t.laGoc) {
+      dong();
+      return;
+    }
+    if (video != null) LichSu.ghi(video!, ms);
+    HopDen.ghi('TT', 'Rời màn phát → thanh phát nhỏ (${video?.id})');
+    _bao();
+  }
+
+  void vaoMan() {
+    _soManMo++;
+    _bao();
+  }
+
+  void _dongKhung() {
+    _nghe?.cancel();
+    _nghe = null;
+    _ngheHet?.cancel();
+    _ngheHet = null;
+    _demPhatTiep?.cancel();
+    if (video != null && khung != null && !clip) LichSu.ghi(video!, ms); // clip lướt qua không ghi lịch sử
+    khung?.dong();
+    khung = null;
+  }
+
+  void dong() {
+    if (khung == null && video == null) return;
+    HopDen.ghi('TT', 'Đóng video ${video?.id}');
+    _hoiLt?.cancel();
+    ltTT = const {};
+    _dongKhung();
+    video = null;
+    pd = null;
+    hangCho.clear();
+    datHenGio(0);
+    _bao();
+  }
+
+  void themHangCho(VideoYt v) {
+    hangCho.removeWhere((x) => x.id == v.id);
+    hangCho.add(v);
+    HopDen.thaoTac('Phát tiếp theo: ${v.id} (hàng chờ ${hangCho.length})');
+    _bao();
+  }
+
+  // ---------- cài đặt ----------
+  Future<void> datTocDo(double t) async {
+    tocDo = t;
+    them?.tocDo(t);
+    HopDen.thaoTac('Tốc độ ${t}x');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setDouble('tocDoPhat', t);
+    } catch (_) {}
+  }
+
+  Future<void> datPhuDe(bool bat) async {
+    phuDeBat = bat;
+    HopDen.thaoTac(bat ? 'Bật phụ đề' : 'Tắt phụ đề');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('phuDeBat', bat);
+    } catch (_) {}
+  }
+
+  void _guiCanBang(bool co) {
+    try {
+      DongCoKenh.goi('pgCanBang', {'co': co});
+    } catch (_) {}
+  }
+
+  Future<void> datCanBang(bool bat) async {
+    canBang = bat;
+    _guiCanBang(bat);
+    HopDen.thaoTac(bat ? 'Bật cân bằng tiếng nói' : 'Tắt cân bằng tiếng nói');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('canBang', bat);
+    } catch (_) {}
+  }
+
+  Future<void> datHocTap(bool bat) async {
+    hocTap = bat;
+    HopDen.thaoTac(bat ? 'Bật chế độ học' : 'Tắt chế độ học');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('hocTap', bat);
+    } catch (_) {}
+  }
+
+  /// S5: 0 tắt, -1 hết video, > 0 số phút.
+  void datHenGio(int phut) {
+    _hen?.cancel();
+    _hen = null;
+    henGio = phut;
+    _henLuc = null;
+    if (phut > 0) {
+      _henLuc = DateTime.now().add(Duration(minutes: phut));
+      _hen = Timer(Duration(minutes: phut), () {
+        HopDen.ghi('TT', 'Hẹn giờ tắt: hết $phut phút → tạm dừng');
+        them?.chay(false);
+        henGio = 0;
+        _henLuc = null;
+        _bao();
+      });
+    }
+    if (phut != 0) HopDen.thaoTac('Hẹn giờ tắt: ${phut == -1 ? 'hết video' : '$phut phút'}');
+    _bao();
+  }
+
+  /// Còn bao lâu tới giờ tắt (để hiện "Tắt sau 28 phút").
+  String get conHenGio {
+    if (henGio == -1) return 'hết video';
+    final l = _henLuc;
+    if (l == null) return '';
+    final p = l.difference(DateTime.now()).inMinutes + 1;
+    return '$p phút';
+  }
+
+  /// Câu phụ đề tại [m] để hiện ở thanh nhỏ: tiếng Việt nếu có, không thì câu gốc.
+  String cauTai(int m) {
+    final p = pd;
+    if (p == null || !phuDeBat) return '';
+    final b = DichBai.ban.cua(p.id);
+    final ds = b?.cau ?? p.doan;
+    final i = cauDangNoi(ds, m);
+    if (i < 0 || i >= ds.length) return '';
+    final vi = b != null && i < b.vi.length ? b.vi[i] : '';
+    return vi.isNotEmpty ? vi : ds[i].chu;
+  }
+
+  /// Bài kiểm tra: về trạng thái đầu.
+  @visibleForTesting
+  void datLai() {
+    _dongKhung();
+    video = null;
+    pd = null;
+    _soManMo = 0;
+    clip = false;
+    hangCho.clear();
+    _hen?.cancel();
+    henGio = 0;
+    tocDo = 1;
+    phuDeBat = true;
+    canBang = false;
+    hocTap = false;
+    tuPhatTiep = true;
+    lienQuan = const [];
+    moTiepTrenMan = null;
+    _demPhatTiep?.cancel();
+    _daBaoHet = false;
+  }
+}
+
+/// Dùng lại cho mọi nơi cần mở video có lệnh đặc biệt sau khi mở (menu ⋮: phát nền / cửa sổ nhỏ).
+enum CheDoMo { thuong, nen, nho }
+
+
+/// Gọi lõi không chờ (lỗi kênh trong bài kiểm tra thì bỏ qua).
+class DongCoKenh {
+  static void goi(String ham, [Map<String, Object?>? ts]) => DongCo.kenh.invokeMethod(ham, ts).catchError((_) => null);
+}
+
+
+// ---------- 1.6.8: giọng lồng tiếng (giữ giống VongGiong.kt) ----------
+String tenGiongLt(String ma) => ma.startsWith('gem:') ? ma.substring(4) : 'Giọng máy ${(int.tryParse(ma.split(':').last) ?? 0) + 1}';
+
+/// Vòng giọng: giọng chọn + (tự động) 2 giọng Gemini cùng giới + giọng máy kế bên. Giọng máy luôn cuối.
+List<String> vongGiongLt(String chon, int soMay, bool tuDong) {
+  final c = chon.startsWith('gem:') || chon.startsWith('may:') ? chon : 'may:0';
+  if (!tuDong) return [c];
+  final n = soMay < 1 ? 1 : soMay;
+  final kq = [c];
+  final laGem = c.startsWith('gem:');
+  if (laGem) {
+    final gt = kGiongGemini.where((g) => g.ten == c.substring(4)).map((g) => g.gioiTinh).firstOrNull ?? 'nu';
+    kq.addAll(kGiongGemini.where((g) => g.gioiTinh == gt && g.ten != c.substring(4)).take(2).map((g) => 'gem:${g.ten}'));
+  }
+  final dau = laGem ? 0 : (int.tryParse(c.substring(4)) ?? 0);
+  final may = [for (var i = 0; i < n; i++) 'may:$i'].where((m) => !kq.contains(m)).toList()
+    ..sort((a, b) => ((int.parse(a.substring(4)) - dau + 100) % n).compareTo((int.parse(b.substring(4)) - dau + 100) % n));
+  if (may.isNotEmpty) kq.add(may.first);
+  return kq;
+}

@@ -1,0 +1,7 @@
+# 1.6.14 Q6: tự đề xuất cập nhật mã commit của các action khi có bản mới
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

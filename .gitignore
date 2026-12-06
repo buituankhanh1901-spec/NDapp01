@@ -1,0 +1,12 @@
+
+# 1.6.11: khoá ký — tuyệt đối không đưa lên GitHub
+android_native/dich.jks
+android_native/khoa.properties
+*.jks
+khoa.properties
+*.keystore
+# tệp sinh ra khi build / kiểm tra
+.dart_tool/
+build/
+android/
+test/anh/*.png

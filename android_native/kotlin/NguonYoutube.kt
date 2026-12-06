@@ -1,0 +1,379 @@
+package com.dichsongngu.dich_song_ngu
+
+// NGUỒN YOUTUBE (1.6.5): tìm kiếm, gợi ý, thịnh hành, lấy luồng phát — dùng NewPipe Extractor
+// (github.com/TeamNewPipe/NewPipeExtractor, GPL-3.0), không cần khoá, không quảng cáo. Phần này không dùng gì của Android
+// nên chạy kiểm tra trên máy tính được (NguonYoutubeTest, gọi YouTube thật).
+//
+// LỖI DỰ KIẾN (mỗi lỗi một mã, ghi vào hộp đen khi gặp):
+//  Y1 mạng lỗi / YouTube chặn (429, captcha) → báo lỗi bằng lời, KHÔNG văng app; màn phát chuyển sang trình phát chính thức
+//  Y2 link dán vào có dạng lạ (youtu.be, shorts, m.youtube, có &t=) → vẫn lấy đúng mã video 11 ký tự
+//  Y3 video có nhiều tiếng (YouTube tự lồng tiếng) → luôn chọn tiếng GỐC, không lấy tiếng lồng
+//  Y4 không có luồng hình riêng ≤ 720p → lấy luồng gộp (hình + tiếng); không có gì → lỗi để dùng trình phát chính thức
+//  Y5 trang sau của kết quả tìm / thịnh hành: giữ "mã trang" trong bộ nhớ, mã hết hạn → trả danh sách rỗng, không lỗi
+//  Y6 video trực tiếp (live) → không hỗ trợ ở trình phát này → báo lỗi để dùng trình phát chính thức
+//  Y7 gọi lần đầu từ nhiều luồng cùng lúc → chỉ khởi động NewPipe một lần
+//  Y8 (1.6.6) thông tin video (kênh, video liên quan) dùng lại kết quả vừa lấy khi mở trình phát → không gọi YouTube 2 lần
+//  Y9 (1.6.6) trang kênh: tab "videos"; kênh không có tab đó → tab đầu tiên
+//  Y10 (1.6.6) đoạn tài trợ (SponsorBlock): mạng lỗi / video chưa ai đánh dấu → danh sách rỗng, không lỗi
+//  Y11 (1.6.6.1) Shorts: đánh dấu "ngan" (NewPipe báo là Shorts, hoặc dài ≤ 60 giây) để giao diện ẩn được
+//  Y12 (1.6.6.1) lượt thích / không thích (Return YouTube Dislike): lỗi → null, giao diện không hiện
+//  Y13 (1.6.6.1) DeArrow — ĐÃ BỎ ở 1.6.14 (dữ liệu phi thương mại, người dùng chọn bỏ)
+//      (votes ≥ 0, không bị khoá ngược); tiêu đề có ">" ở đầu = tự viết hoa kiểu thường → bỏ dấu ">"
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.kiosk.KioskInfo
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubeProgressiveDashManifestCreator
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.extractor.stream.VideoStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+object NguonYoutube {
+    const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
+    const val CAO_TOI_DA = 720
+    /** 1.7.3 A6: độ nét người dùng chọn khi xem (0 = tự động: cao nhất tới 1080p). Tải về luôn khoá 720p (TaiVideo). */
+    @Volatile var caoChon = 0
+    const val CAO_TU_DONG = 1080
+
+    /** Tải trang cho NewPipe bằng HttpURLConnection (không thêm thư viện). */
+    class TaiTrang : Downloader() {
+        override fun execute(r: Request): Response {
+            val t0 = System.currentTimeMillis()
+            val c = URL(r.url()).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 15_000; c.readTimeout = 20_000
+                c.requestMethod = r.httpMethod()
+                c.setRequestProperty("User-Agent", UA)
+                r.headers().forEach { (k, ds) -> c.setRequestProperty(k, ds.joinToString(", ")) }
+                val gui = LocTim.sua(r.url(), r.dataToSend())   // 1.7.3.8: bộ lọc tìm → thay "params" của lượt tìm đầu
+                gui?.let { b -> c.doOutput = true; c.outputStream.use { it.write(b) } }
+                val ma = c.responseCode
+                if (ma == 429) throw ReCaptchaException("Máy chủ video tạm chặn (429)", r.url())    // Y1
+                val than = (if (ma >= 400) c.errorStream else c.inputStream)?.bufferedReader()?.use { it.readText() } ?: ""
+                // 1.7.3.7: mạng chậm → ghi tốc độ thật vào hộp đen (biết là do mạng hay do YouTube)
+                val ms = System.currentTimeMillis() - t0
+                if (ms >= 3000) {
+                    val kb = than.length / 1024
+                    NhatKy.tt("Mạng tới ${URL(r.url()).host}: ${kb} KB trong ${ms / 1000}s (${if (ms > 0) kb * 1000 / ms else 0} KB/s), mã $ma")
+                }
+                val dau = c.headerFields.filterKeys { it != null }
+                return Response(ma, c.responseMessage ?: "", dau, than, c.url.toString())
+            } finally { c.disconnect() }
+        }
+    }
+
+    @Volatile private var daBat = false
+    @Synchronized fun bat() {                                                       // Y7
+        if (daBat) return
+        NewPipe.init(TaiTrang(), Localization("vi", "VN"), ContentCountry("VN"))
+        daBat = true
+    }
+
+    private val yt get() = ServiceList.YouTube
+
+    // ---------- Y2: mã video từ link ----------
+    private val MA = Regex("""(?:v=|/shorts/|youtu\.be/|/embed/|/live/|/v/)([A-Za-z0-9_-]{11})""")
+    fun maVideo(chu: String): String? {
+        val s = chu.trim()
+        if (Regex("^[A-Za-z0-9_-]{11}$").matches(s)) return s
+        return MA.find(s)?.groupValues?.get(1)
+    }
+
+    // ---------- danh sách video ----------
+    data class Muc(val id: String, val ten: String, val kenh: String, val luotXem: Long, val luc: String, val giay: Long, val anh: String, val ngan: Boolean = false, val kenhUrl: String = "") {
+        fun map(): Map<String, Any?> = mapOf("id" to id, "ten" to ten, "kenh" to kenh, "xem" to luotXem, "luc" to luc, "giay" to giay, "anh" to anh, "ngan" to ngan, "kenhUrl" to kenhUrl)
+    }
+    data class Trang(val muc: List<Muc>, val tiep: String?)
+
+    private val trangSau = ConcurrentHashMap<String, Pair<Any, Page>>()            // Y5: mã trang → (truy vấn hoặc url kiosk, trang)
+    private val dem = AtomicInteger()
+    private fun giuTrang(khoa: Any, p: Page?): String? {
+        if (p == null) return null
+        if (trangSau.size > 50) trangSau.clear()
+        val ma = "t" + dem.incrementAndGet(); trangSau[ma] = khoa to p; return ma
+    }
+
+    private fun anhNho(ds: List<org.schabi.newpipe.extractor.Image>): String =
+        ds.filter { it.height in 1..400 }.maxByOrNull { it.height }?.url ?: ds.firstOrNull()?.url ?: ""
+
+    private fun doi(ds: List<InfoItem>): List<Muc> = ds.filterIsInstance<StreamInfoItem>()
+        .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.POST_LIVE_STREAM }
+        .mapNotNull { v -> maVideo(v.url)?.let { Muc(it, v.name, v.uploaderName ?: "", v.viewCount, lucViet(v.textualUploadDate ?: ""), v.duration, anhNho(v.thumbnails),
+                (try { v.isShortFormContent } catch (_: Throwable) { false }) || v.duration in 1..60 || "/shorts/" in v.url,
+                v.uploaderUrl ?: "") } }   // Y11; kenhUrl cho Clip (1.7.3.1)
+
+    private val DON_VI = mapOf("second" to "giây", "minute" to "phút", "hour" to "giờ", "day" to "ngày", "week" to "tuần", "month" to "tháng", "year" to "năm")
+    /** "3 days ago" → "3 ngày trước"; "Streamed 2 hours ago" → "Phát trực tiếp 2 giờ trước"; dạng khác giữ nguyên. */
+    fun lucViet(s: String): String {
+        val m = Regex("""^(Streamed )?(\d+) (second|minute|hour|day|week|month|year)s? ago$""").find(s.trim()) ?: return s
+        return (if (m.groupValues[1].isNotEmpty()) "Phát trực tiếp " else "") + m.groupValues[2] + " " + DON_VI[m.groupValues[3]] + " trước"
+    }
+
+    fun timKiem(q: String, maTrang: String? = null): Trang {
+        bat()
+        if (maTrang != null) {
+            val (k, p) = trangSau[maTrang] ?: return Trang(emptyList(), null)
+            val r = SearchInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, p)
+            return Trang(doi(r.items), giuTrang(k, r.nextPage))
+        }
+        val qh = yt.searchQHFactory.fromQuery(q, listOf("videos"), "")
+        val r = SearchInfo.getInfo(yt, qh)
+        return Trang(doi(r.relatedItems), giuTrang(qh, r.nextPage))
+    }
+
+    /** 1.7.3.8 (1–5): tìm có bộ lọc của chính YouTube (mã sp). Trả cả video, kênh, danh sách phát. */
+    fun timLoc(q: String, loc: Map<String, Any?>?, maTrang: String? = null): Map<String, Any?> {
+        bat()
+        val (items, tiep) = if (maTrang != null) {
+            val (k, p) = trangSau[maTrang] ?: return mapOf("muc" to emptyList<Any>(), "kenh" to emptyList<Any>(), "ds" to emptyList<Any>(), "tiep" to null)
+            val r = SearchInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, p)
+            r.items to giuTrang(k, r.nextPage)
+        } else {
+            val sp = LocTim.ma(loc)
+            val qh = yt.searchQHFactory.fromQuery(q, listOf("all"), "")
+            LocTim.dat(sp)
+            try {
+                val r = SearchInfo.getInfo(yt, qh)
+                r.relatedItems to giuTrang(qh, r.nextPage)
+            } finally { LocTim.dat(null) }
+        }
+        val kenh = items.filterIsInstance<org.schabi.newpipe.extractor.channel.ChannelInfoItem>().map {
+            mapOf("url" to it.url, "ten" to it.name, "anh" to anhNho(it.thumbnails), "sub" to it.subscriberCount, "so" to it.streamCount)
+        }
+        return mapOf("muc" to doiCoTruc(items).distinctBy { it["id"] }, "kenh" to kenh, "ds" to doiDs(items), "tiep" to tiep)
+    }
+
+    /** 1.7.3.8 (16): ảnh xem trước khi kéo thanh tua (bảng ảnh nhỏ của YouTube). Lấy bộ nét nhất ≤ 180px. */
+    fun anhTua(id: String): Map<String, Any?> {
+        bat()
+        val fs = info(id).previewFrames
+        val f = fs.filter { it.frameWidth <= 180 }.maxByOrNull { it.frameWidth } ?: fs.firstOrNull() ?: return mapOf("co" to false)
+        return mapOf("co" to true, "urls" to f.urls, "rong" to f.frameWidth, "cao" to f.frameHeight, "x" to f.framesPerPageX, "y" to f.framesPerPageY,
+            "tong" to f.totalCount, "msMoi" to f.durationPerFrame)
+    }
+
+    fun goiY(q: String): List<String> { bat(); return yt.suggestionExtractor.suggestionList(q) }
+
+    /** Thịnh hành: thử lần lượt các mục của YouTube (YouTube đổi trang Thịnh hành năm 2025), mục nào có video thì dùng. */
+    fun thinhHanh(maTrang: String? = null): Trang {
+        bat()
+        if (maTrang != null) {
+            val (k, p) = trangSau[maTrang] ?: return Trang(emptyList(), null)
+            val r = KioskInfo.getMoreItems(yt, k as String, p)
+            return Trang(doi(r.items), giuTrang(k, r.nextPage))
+        }
+        val ds = yt.kioskList
+        val thu = (listOf("Trending", "trending_podcasts_episodes", ds.defaultKioskId) + ds.availableKiosks).distinct().filter { it in ds.availableKiosks && it != "live" }
+        var loi: Throwable? = null
+        for (id in thu) try {
+            val url = ds.getListLinkHandlerFactoryByType(id).fromId(id).url
+            val r = KioskInfo.getInfo(yt, url)
+            val m = doi(r.relatedItems)
+            if (m.isNotEmpty()) return Trang(m, giuTrang(url, r.nextPage))
+        } catch (e: Throwable) { loi = e }
+        loi?.let { throw it }
+        return Trang(emptyList(), null)
+    }
+
+    // ---------- luồng phát ----------
+    /** Một luồng đã chọn. dash = bản kê DASH tự dựng (tua nhanh, không bị bóp tốc độ); null = phát thẳng url. */
+    data class Luong(val url: String, val dash: String?, val moTa: String)
+    data class Phat(val id: String, val ten: String, val kenh: String, val giay: Long, val anh: String, val hinh: Luong?, val tieng: Luong?, val gop: Luong?,
+                    val doNet: List<Int> = emptyList(), val cao: Int = 0) {
+        fun moTa() = "hình ${hinh?.moTa ?: "-"}, tiếng ${tieng?.moTa ?: "-"}, gộp ${gop?.moTa ?: "-"}"
+    }
+
+    private fun dash(s: org.schabi.newpipe.extractor.stream.Stream, giay: Long): String? = try {
+        if (s.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && s.itagItem != null)
+            YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(s.content, s.itagItem!!, giay) else null
+    } catch (_: Throwable) { null }
+
+    /** Y3: tiếng gốc trước; trong đó ưu tiên m4a (máy nào cũng giải được), bitrate cao. */
+    fun chonTieng(ds: List<AudioStream>): AudioStream? {
+        val ok = ds.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+        val goc = ok.filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }.ifEmpty { ok }
+        return goc.sortedWith(compareByDescending<AudioStream> { it.format == MediaFormat.M4A }.thenByDescending { it.averageBitrate }).firstOrNull()
+    }
+
+    /** Hình riêng ≤ caoToiDa: cao nhất, cùng độ cao thì bitrate cao nhất (1.7.3 A6), rồi ưu tiên mp4. */
+    fun chonHinh(ds: List<VideoStream>, caoToiDa: Int = CAO_TOI_DA): VideoStream? =
+        ds.filter { it.isVideoOnly && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height in 1..caoToiDa }
+            .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.bitrate }.thenByDescending { it.format == MediaFormat.MPEG_4 }).firstOrNull()
+
+    /** 1.7.3 A6: các độ nét video có (cao nhất trước, không trùng). */
+    fun dsDoNet(ds: List<VideoStream>): List<Int> =
+        ds.filter { it.isVideoOnly && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height > 0 }.map { it.height }.distinct().sortedDescending()
+
+    /** 1.7.3 D1: hình để TẢI: avc1 (H.264, MediaMuxer ghép được) cao nhất ≤ 720p. */
+    fun chonHinhTai(ds: List<VideoStream>): VideoStream? =
+        ds.filter { it.isVideoOnly && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height in 1..CAO_TOI_DA &&
+                it.format == MediaFormat.MPEG_4 && (it.codec ?: "").startsWith("avc") }
+            .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.bitrate }).firstOrNull()
+
+    /** 1.7.3 D3: tiếng để tải: m4a (AAC) tốt nhất. */
+    fun chonTiengTai(ds: List<AudioStream>): AudioStream? =
+        ds.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.format == MediaFormat.M4A &&
+                (it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL) }.maxByOrNull { it.averageBitrate }
+            ?: ds.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.format == MediaFormat.M4A }.maxByOrNull { it.averageBitrate }
+
+    // ---------- Y8: thông tin video + video liên quan ----------
+    private val boNho = object : LinkedHashMap<String, Pair<Long, StreamInfo>>(16, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, StreamInfo>>?) = size > 8
+    }
+    @Synchronized private fun ghiNho(id: String, i: StreamInfo) { boNho[id] = System.currentTimeMillis() to i }
+    @Synchronized private fun docNho(id: String): StreamInfo? = boNho[id]?.takeIf { System.currentTimeMillis() - it.first < 30 * 60_000 }?.second
+    /** 1.7.3 D: cho TaiVideo dùng chung bộ nhớ đệm. */
+    fun layInfo(id: String): StreamInfo { bat(); return info(id) }
+    private fun info(id: String): StreamInfo = docNho(id) ?: StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
+
+    fun khoiDong() { val t0 = System.currentTimeMillis(); bat(); NhatKy.tt("Khởi động thư viện video: ${System.currentTimeMillis() - t0}ms") }
+    /** Tải sẵn thông tin một video (bỏ qua nếu đã có trong bộ nhớ đệm). Lỗi không sao: lần mở thật sẽ tải lại. */
+    fun chuanBi(id: String) {
+        if (id.length != 11 || docNho(id) != null) return
+        bat(); val t0 = System.currentTimeMillis()
+        try { info(id); NhatKy.tt("Chuẩn bị trước $id: ${System.currentTimeMillis() - t0}ms") } catch (e: Throwable) { NhatKy.tt("Chuẩn bị trước $id lỗi: ${e.javaClass.simpleName}") }
+    }
+
+    fun thongTin(id: String): Map<String, Any?> {
+        bat()
+        val i = info(id)
+        return mapOf("moTa" to moTaChu(i.description?.content() ?: "", i.description?.type() == org.schabi.newpipe.extractor.stream.Description.Type.HTML), "luc" to (i.textualUploadDate ?: ""),
+            "chuong" to i.streamSegments.map { mapOf("ms" to it.startTimeSeconds * 1000L, "ten" to it.title) },
+            "thich" to i.likeCount, "the" to i.tags.take(6), "id" to id, "ten" to i.name, "kenh" to (i.uploaderName ?: ""), "kenhUrl" to (i.uploaderUrl ?: ""),
+            "kenhAnh" to anhNho(i.uploaderAvatars), "kenhSub" to i.uploaderSubscriberCount, "giay" to i.duration,
+            "xem" to i.viewCount, "anh" to anhNho(i.thumbnails), "lienQuan" to doi(i.relatedItems).map { it.map() })
+    }
+
+    /** 1.7.3 B5: mô tả về chữ thường (mô tả YouTube có thể là HTML: <br>, <a>…). */
+    fun moTaChu(noiDung: String, laHtml: Boolean): String {
+        if (!laHtml) return noiDung.trim()
+        return noiDung.replace(Regex("(?i)<br\\s*/?>"), "\n").replace(Regex("<[^>]+>"), "")
+            .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").trim()
+    }
+
+    // ---------- 1.7.3 B10: bình luận ----------
+    private val trangBl = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Page>>()
+    fun binhLuan(id: String, maTrang: String? = null): Map<String, Any?> {
+        bat()
+        val url = "https://www.youtube.com/watch?v=$id"
+        val (ds, tiep, tat) = if (maTrang == null) {
+            val c = org.schabi.newpipe.extractor.comments.CommentsInfo.getInfo(yt, url)
+            Triple(c.relatedItems, c.nextPage, c.isCommentsDisabled)
+        } else {
+            val (u, pg) = trangBl[maTrang] ?: throw IllegalStateException("hết hạn trang bình luận")
+            val c = org.schabi.newpipe.extractor.comments.CommentsInfo.getMoreItems(yt, u, pg)
+            Triple(c.items, c.nextPage, false)
+        }
+        val ma = tiep?.let { val k = "bl" + System.nanoTime(); trangBl[k] = url to it; k }
+        return mapOf("tat" to tat, "tiep" to ma, "ds" to ds.map { c ->
+            mapOf("ten" to (c.uploaderName ?: ""), "anh" to anhNho(c.uploaderAvatars), "chu" to moTaChu(c.commentText?.content() ?: "", c.commentText?.type() == org.schabi.newpipe.extractor.stream.Description.Type.HTML),
+                "thich" to c.likeCount, "luc" to (c.textualUploadDate ?: ""), "ghim" to c.isPinned, "tim" to c.isHeartedByUploader, "traLoi" to c.replyCount)
+        })
+    }
+
+    // ---------- Y9: trang kênh ----------
+    fun kenh(url: String, maTrang: String? = null): Map<String, Any?> {
+        bat()
+        if (maTrang != null) {
+            val (k, p) = trangSau[maTrang] ?: return mapOf("muc" to emptyList<Any>(), "tiep" to null)
+            val r = org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.ListLinkHandler, p)
+            return mapOf("muc" to doi(r.items).map { it.map() }, "tiep" to giuTrang(k, r.nextPage))
+        }
+        val c = org.schabi.newpipe.extractor.channel.ChannelInfo.getInfo(yt, url)
+        val tab = c.tabs.firstOrNull { "videos" in it.contentFilters } ?: c.tabs.firstOrNull()
+        val t = tab?.let { org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getInfo(yt, it) }
+        // Y14 (1.6.6.2): các thẻ của kênh như YouTube (Video, Shorts, Trực tiếp, Danh sách phát)
+        val the = c.tabs.mapNotNull { h -> LOAI_THE.firstOrNull { it in h.contentFilters }?.let { mapOf("loai" to it, "ma" to giuThe(h)) } }
+        val handle = Regex("youtube\\.com/(@[^/?#]+)").find(c.originalUrl ?: "")?.groupValues?.get(1) ?: ""
+        return mapOf("url" to url, "ten" to c.name, "anh" to anhNho(c.avatars), "bia" to (c.banners.maxByOrNull { it.width }?.url ?: ""),
+            "sub" to c.subscriberCount, "muc" to (t?.let { doi(it.relatedItems).map { m -> m.map() } } ?: emptyList()),
+            "tiep" to (if (t != null && tab != null) giuTrang(tab, t.nextPage) else null),
+            "mota" to (c.description ?: ""), "xacMinh" to c.isVerified, "the" to the, "handle" to handle)
+    }
+
+    // ---------- Y14: thẻ kênh + danh sách phát ----------
+    private val LOAI_THE = listOf("videos", "shorts", "livestreams", "playlists")
+    private val theKenh = ConcurrentHashMap<String, org.schabi.newpipe.extractor.linkhandler.ListLinkHandler>()
+    private fun giuThe(h: org.schabi.newpipe.extractor.linkhandler.ListLinkHandler): String {
+        if (theKenh.size > 60) theKenh.clear()
+        val ma = "k" + dem.incrementAndGet(); theKenh[ma] = h; return ma
+    }
+
+    /** Một danh sách phát dạng thẻ (ảnh, tên, số video). */
+    private fun doiDs(ds: List<InfoItem>): List<Map<String, Any?>> = ds.filterIsInstance<org.schabi.newpipe.extractor.playlist.PlaylistInfoItem>()
+        .map { mapOf("url" to it.url, "ten" to it.name, "kenh" to (it.uploaderName ?: ""), "so" to it.streamCount, "anh" to anhNho(it.thumbnails)) }
+
+    /** Video có cả video đang phát trực tiếp (thẻ Trực tiếp) — đánh dấu truc=true. */
+    private fun doiCoTruc(ds: List<InfoItem>): List<Map<String, Any?>> = doi(ds).map { it.map() } +
+        ds.filterIsInstance<StreamInfoItem>().filter { it.streamType == StreamType.LIVE_STREAM }
+            .mapNotNull { v -> maVideo(v.url)?.let { Muc(it, v.name, v.uploaderName ?: "", v.viewCount, "", 0, anhNho(v.thumbnails)).map() + ("truc" to true) } }
+
+    /** Mở một thẻ kênh (ma từ kenh().the) hoặc trang sau của nó. */
+    fun theKenh(ma: String, maTrang: String? = null): Map<String, Any?> {
+        bat()
+        if (maTrang != null) {
+            val (k, p) = trangSau[maTrang] ?: return mapOf("muc" to emptyList<Any>(), "ds" to emptyList<Any>(), "tiep" to null)
+            val r = org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.ListLinkHandler, p)
+            return mapOf("muc" to doiCoTruc(r.items), "ds" to doiDs(r.items), "tiep" to giuTrang(k, r.nextPage))
+        }
+        val h = theKenh[ma] ?: return mapOf("loi" to "hết hạn")
+        val t = org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getInfo(yt, h)
+        return mapOf("muc" to doiCoTruc(t.relatedItems), "ds" to doiDs(t.relatedItems), "tiep" to giuTrang(h, t.nextPage))
+    }
+
+    /** Video trong một danh sách phát. */
+    fun danhSachPhat(url: String, maTrang: String? = null): Map<String, Any?> {
+        bat()
+        if (maTrang != null) {
+            val (k, p) = trangSau[maTrang] ?: return mapOf("muc" to emptyList<Any>(), "tiep" to null)
+            val r = org.schabi.newpipe.extractor.playlist.PlaylistInfo.getMoreItems(yt, k as String, p)
+            return mapOf("muc" to doi(r.items).map { it.map() }, "tiep" to giuTrang(k, r.nextPage))
+        }
+        val d = org.schabi.newpipe.extractor.playlist.PlaylistInfo.getInfo(yt, url)
+        return mapOf("ten" to d.name, "kenh" to (d.uploaderName ?: ""), "so" to d.streamCount,
+            "muc" to doi(d.relatedItems).map { it.map() }, "tiep" to giuTrang(url, d.nextPage))
+    }
+
+    private fun docJson(url: String): String? = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 8_000; c.readTimeout = 8_000; c.setRequestProperty("User-Agent", "DichSongNgu")
+        try { if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null } finally { c.disconnect() }
+    } catch (_: Throwable) { null }
+
+    /** Y12: lượt thích / không thích (returnyoutubedislikeapi.com — ước tính từ cộng đồng). */
+    fun thichKhong(id: String): Map<String, Long>? = docJson("https://returnyoutubedislikeapi.com/votes?videoId=$id")?.let {
+        try { val o = org.json.JSONObject(it); mapOf("thich" to o.optLong("likes"), "khong" to o.optLong("dislikes")) } catch (_: Throwable) { null }
+    }
+
+    fun layLuong(id: String): Phat {
+        bat()
+        val i = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
+        if (i.streamType == StreamType.LIVE_STREAM || i.streamType == StreamType.AUDIO_LIVE_STREAM) throw IllegalStateException("video trực tiếp")   // Y6
+        val g = i.duration
+        val h = chonHinh(i.videoOnlyStreams, if (caoChon > 0) caoChon else CAO_TU_DONG); val t = chonTieng(i.audioStreams)
+        val gop = i.videoStreams.filter { !it.isVideoOnly && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.maxByOrNull { it.height }
+        val p = Phat(id, i.name, i.uploaderName ?: "", g, anhNho(i.thumbnails),
+            h?.let { Luong(it.content, dash(it, g), "${it.height}p ${it.format?.name ?: ""} ${it.codec ?: ""}".trim()) },
+            t?.let { Luong(it.content, dash(it, g), "${it.averageBitrate}kbps ${it.format?.name ?: ""}") },
+            gop?.let { Luong(it.content, null, "${it.height}p") }, dsDoNet(i.videoOnlyStreams), h?.height ?: gop?.height ?: 0)
+        if ((p.hinh == null || p.tieng == null) && p.gop == null) throw IllegalStateException("không có luồng phát")   // Y4
+        return p
+    }
+}

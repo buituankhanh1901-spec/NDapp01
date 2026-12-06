@@ -1,0 +1,27 @@
+name: dich_song_ngu
+description: Dịch song ngữ trực tiếp cho video trên mọi app (YouTube, TikTok, trình phát...).
+publish_to: 'none'
+version: 1.7.4+52
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.0
+  youtube_player: ^4.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/phien_dich_vien.md
+    - assets/dich_ca_bai.md
+    - assets/doc_luot.md
+    - assets/ung_ho/
+    - assets/logo/

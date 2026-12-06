@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: màn chờ của hệ thống dùng biểu tượng app trên nền tối, rồi chuyển sang màn chờ của app -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/nen_cho</item>
+        <!-- 1.7.3.10: biểu tượng động (Android khuyên ≤ 1000ms, lặp nếu khởi động lâu hơn) -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/cho_dong</item>
+        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/nen_cho</item>
+    </style>
+</resources>

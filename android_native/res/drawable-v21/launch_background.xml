@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.7.3.9: nền tối như màn chờ (không còn chớp trắng), logo giữa màn -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/nen_cho" />
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/logo_cho" />
+    </item>
+</layer-list>

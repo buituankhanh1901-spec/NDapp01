@@ -1,0 +1,264 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.dichsongngu.dich_song_ngu
+
+// TRÌNH PHÁT KHÔNG QUẢNG CÁO (1.6.5): ExoPlayer (media3) phát thẳng luồng YouTube lấy bằng NewPipe Extractor,
+// giống app NewPipe. Hình vẽ lên một "texture" của Flutter (không dùng khung nhúng nên không giật, xoay ngang được).
+//
+// LỖI DỰ KIẾN:
+//  P1 lấy luồng lỗi / phát lỗi (403, hết hạn link, mạng) → báo "loi" cho giao diện → giao diện chuyển sang trình phát chính thức, ghi hộp đen
+//  P2 mở video khác khi video cũ đang phát → dừng video cũ, không phát chồng 2 tiếng
+//  P3 bấm mở 2 video liên tiếp rất nhanh → chỉ video bấm sau cùng được phát (lượt lấy luồng cũ về muộn thì bỏ)
+//  P4 app ra nền mà KHÔNG bật Phát nền và không thu nhỏ → tạm dừng (đúng như YouTube thường)
+//  P5 Phát nền: tắt luồng hình (đỡ pin, đỡ mạng), hiện thẻ điều khiển trên màn khoá (lùi 10 giây, dừng, tới 10 giây)
+//  P6 tai nghe rút ra / cuộc gọi đến → tạm dừng (handleAudioBecomingNoisy + audio focus)
+//  P7 bề mặt vẽ bị huỷ khi app ra nền rồi tạo lại → gắn lại bề mặt mới, không màn đen
+// 1.7.3:
+//  A1 (thay P4) app ra nền / tắt màn hình khi đang phát → phát tiếp CHỈ TIẾNG (tắt luồng hình cho đỡ pin), quay lại → bật hình
+//  A2 dịch vụ phát nền bật lúc mở video (app đang ở trước); KHÔNG bật lúc đã ra nền (Android 12+ cấm → văng)
+//  A3 đang tạm dừng mà ra nền → giữ tạm dừng
+//  A4 báo đang chạy / dừng để giao diện giữ màn hình sáng (doiChay)
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.dash.DefaultDashChunkSource
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.session.CommandButton
+import androidx.media3.session.MediaSession
+import io.flutter.view.TextureRegistry
+
+object TrinhPhatGoc {
+    var player: ExoPlayer? = null; private set
+    var phien: MediaSession? = null; private set
+    private var be: TextureRegistry.SurfaceProducer? = null
+    private val chinh = Handler(Looper.getMainLooper())
+
+    @Volatile private var luotMo = 0                    // P3
+    var id = ""; private set
+    var loi = ""; private set
+    var nen = false; private set
+    private var tuNen = false          // A1: app tự tắt hình vì ra nền (khác với người dùng bật Phát nền)
+    private var dvChay = false         // A2
+    /** A4: MainActivity đặt để giữ màn hình sáng khi đang phát. */
+    var doiChay: ((Boolean) -> Unit)? = null
+    var doNet: List<Int> = emptyList(); private set
+    var caoDangPhat = 0; private set
+    private var rong = 0; private var cao = 0
+
+    private val ytDash = YoutubeHttpDataSource.Factory().setRangeParameterEnabled(true).setRnParameterEnabled(true)
+    private val ytThang = YoutubeHttpDataSource.Factory().setRangeParameterEnabled(false).setRnParameterEnabled(true)
+
+    private fun tao(ctx: Context): ExoPlayer {
+        player?.let { return it }
+        val p = ExoPlayer.Builder(ctx.applicationContext)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)   // P6
+            .setHandleAudioBecomingNoisy(true)
+            .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        p.addListener(object : Player.Listener {
+            override fun onPlayerError(e: PlaybackException) {
+                loi = "${e.errorCodeName}: ${e.cause?.message ?: e.message ?: ""}".take(200)
+                NhatKy.loi("Trình phát không quảng cáo: $loi")                 // P1
+            }
+            override fun onPositionDiscontinuity(cu: Player.PositionInfo, moi: Player.PositionInfo, lyDo: Int) {
+                if (lyDo == Player.DISCONTINUITY_REASON_SEEK || lyDo == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) LongTieng.baoTua()   // L21
+            }
+            override fun onIsPlayingChanged(dangChay: Boolean) { doiChay?.invoke(dangChay) }    // A4
+            override fun onVideoSizeChanged(v: VideoSize) {
+                if (v.width > 0 && v.height > 0) { rong = v.width; cao = v.height; be?.setSize(v.width, v.height) }
+            }
+        })
+        val mo = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val nut = listOf(
+            CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setDisplayName("Lùi 10 giây").setPlayerCommand(Player.COMMAND_SEEK_BACK).setSlots(CommandButton.SLOT_BACK).build(),
+            CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10).setDisplayName("Tới 10 giây").setPlayerCommand(Player.COMMAND_SEEK_FORWARD).setSlots(CommandButton.SLOT_FORWARD).build(),
+        )
+        val minh = ctx.packageName
+        val b = MediaSession.Builder(ctx.applicationContext, p).setId("dich_song_ngu").setMediaButtonPreferences(nut)
+            .setCallback(object : MediaSession.Callback {
+                // 1.6.14 Q7: chỉ nhận hệ thống (màn khoá, thông báo, tai nghe Bluetooth) và chính app; app lạ bị từ chối
+                override fun onConnect(s: MediaSession, c: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+                    if (choPhepDieuKhien(c.isTrusted, c.packageName, minh)) super.onConnect(s, c)
+                    else { NhatKy.tt("Phát nền: từ chối ${c.packageName}"); MediaSession.ConnectionResult.reject() }
+            })
+        if (mo != null) b.setSessionActivity(PendingIntent.getActivity(ctx, 7, mo, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        phien = b.build()
+        player = p
+        return p
+    }
+
+    /** Gắn bề mặt vẽ của Flutter (một lần). Trả về mã texture cho widget Texture. */
+    fun beVe(ctx: Context, dk: TextureRegistry): Long {
+        val p = tao(ctx)
+        be?.let { return it.id() }
+        val s = dk.createSurfaceProducer()
+        s.setCallback(object : TextureRegistry.SurfaceProducer.Callback {                 // P7
+            override fun onSurfaceAvailable() { player?.setVideoSurface(s.surface) }
+            override fun onSurfaceCleanup() { player?.clearVideoSurface() }
+        })
+        if (rong > 0) s.setSize(rong, cao)
+        p.setVideoSurface(s.surface)
+        be = s
+        return s.id()
+    }
+
+    /** Mở video: lấy luồng ở luồng phụ rồi phát. xong(null) = đang phát; xong(lỗi) = không phát được (P1). */
+    fun mo(ctx: Context, vid: String, batDauMs: Long, xong: (Map<String, Any?>) -> Unit) {
+        val p = tao(ctx)
+        val luot = ++luotMo
+        p.stop(); p.clearMediaItems(); loi = ""; id = vid; rong = 0; cao = 0                // P2
+        batDichVu(ctx)                                                                      // A2
+        NhatKy.tt("Trình phát không quảng cáo: lấy luồng $vid")
+        Thread {
+            val t0 = System.currentTimeMillis()
+            val kq = try { Result.success(NguonYoutube.layLuong(vid)) } catch (e: Throwable) { Result.failure(e) }
+            chinh.post {
+                if (luot != luotMo) { NhatKy.tt("Bỏ luồng $vid (đã mở video khác)"); return@post }   // P3
+                kq.fold({ ph ->
+                    try {
+                        p.setMediaSource(nguon(ph)); p.prepare()
+                        if (canBangBat) canBang(true)
+                        if (batDauMs > 0) p.seekTo(batDauMs)
+                        p.playWhenReady = true
+                        doNet = ph.doNet; caoDangPhat = ph.cao
+                        NhatKy.tt("Phát $vid sau ${System.currentTimeMillis() - t0}ms: ${ph.moTa()}")
+                        xong(mapOf("ok" to true, "ten" to ph.ten, "kenh" to ph.kenh, "giay" to ph.giay, "doNet" to ph.doNet, "cao" to ph.cao))
+                    } catch (e: Throwable) { loi = e.javaClass.simpleName + " " + (e.message ?: ""); NhatKy.loi("Dựng nguồn phát $vid", e); xong(mapOf("ok" to false, "loi" to loi)) }
+                }, { e ->
+                    loi = e.javaClass.simpleName + " " + (e.message ?: "").take(150)
+                    NhatKy.loi("Lấy luồng $vid", e)
+                    xong(mapOf("ok" to false, "loi" to loi))
+                })
+            }
+        }.start()
+    }
+
+    /** 1.7.3 D7: phát file đã tải trong máy (không cần mạng). */
+    fun moTep(ctx: Context, uri: String, ten: String, batDauMs: Long) {
+        val p = tao(ctx)
+        ++luotMo
+        p.stop(); p.clearMediaItems(); loi = ""; id = "tep:" + uri.hashCode(); rong = 0; cao = 0
+        batDichVu(ctx)
+        val md = MediaMetadata.Builder().setTitle(ten).build()
+        p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(md).build())
+        p.prepare(); if (batDauMs > 0) p.seekTo(batDauMs); p.playWhenReady = true
+        doNet = emptyList(); caoDangPhat = 0
+        NhatKy.tt("Phát file đã tải: $ten")
+    }
+
+    private fun nguon(ph: NguonYoutube.Phat): MediaSource {
+        val md = MediaMetadata.Builder().setTitle(ph.ten).setArtist(ph.kenh).also { m -> if (ph.anh.isNotEmpty()) m.setArtworkUri(Uri.parse(ph.anh)) }.build()
+        val muc = { u: String -> MediaItem.Builder().setUri(u).setMediaId(ph.id).setMediaMetadata(md).build() }
+        fun mot(l: NguonYoutube.Luong): MediaSource =
+            if (l.dash != null) {
+                val bk = DashManifestParser().parse(Uri.parse(l.url), l.dash.byteInputStream())
+                DashMediaSource.Factory(DefaultDashChunkSource.Factory(ytDash), ytDash).createMediaSource(bk, muc(l.url))
+            } else ProgressiveMediaSource.Factory(ytThang).createMediaSource(muc(l.url))
+        val h = ph.hinh; val t = ph.tieng
+        return if (h != null && t != null) MergingMediaSource(true, mot(h), mot(t)) else mot(ph.gop!!)
+    }
+
+    fun trangThai(): Map<String, Any?> {
+        val p = player ?: return mapOf("ms" to 0, "chay" to false, "loi" to loi)
+        return mapOf("id" to id, "ms" to p.currentPosition, "tong" to p.duration.coerceAtLeast(0), "chay" to p.isPlaying,
+            "dem" to (p.playbackState == Player.STATE_BUFFERING), "het" to (p.playbackState == Player.STATE_ENDED),
+            "rong" to rong, "cao" to cao, "loi" to loi, "nen" to nen, "tuNen" to tuNen, "doNet" to doNet, "caoPhat" to caoDangPhat)
+    }
+
+    fun tua(ms: Long) { player?.seekTo(ms.coerceAtLeast(0)) }
+    fun chay(co: Boolean) { player?.playWhenReady = co }
+    // 1.6.6.1: cân bằng tiếng nói — nén dải động (DynamicsProcessing, Android 9+): tiếng nhỏ to lên, tiếng nhạc to bị ghìm
+    private var boNen: android.media.audiofx.DynamicsProcessing? = null
+    private var canBangBat = false
+    fun canBang(co: Boolean) {
+        canBangBat = co
+        try {
+            boNen?.release(); boNen = null
+            val p = player ?: return
+            if (!co || android.os.Build.VERSION.SDK_INT < 28) return
+            val cfg = android.media.audiofx.DynamicsProcessing.Config.Builder(
+                android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, true, 1, false, 0, true).build()
+            val mbc = cfg.getMbcBandByChannelIndex(0, 0)
+            mbc.isEnabled = true; mbc.threshold = -32f; mbc.ratio = 3.5f; mbc.attackTime = 5f; mbc.releaseTime = 120f; mbc.postGain = 9f
+            cfg.setMbcBandAllChannelsTo(0, mbc)
+            val lim = cfg.getLimiterByChannelIndex(0)
+            lim.isEnabled = true; lim.threshold = -2f; lim.ratio = 10f
+            cfg.setLimiterAllChannelsTo(lim)
+            boNen = android.media.audiofx.DynamicsProcessing(0, p.audioSessionId, cfg).also { it.enabled = true }
+            NhatKy.tt("Bật cân bằng tiếng nói (phiên âm ${p.audioSessionId})")
+        } catch (e: Throwable) { NhatKy.loi("Cân bằng tiếng nói", e) }
+    }
+
+    /** 1.6.6: tốc độ phát (giữ cao độ giọng). 1.7.3 A7: 0,25–3x. */
+    fun tocDo(t: Float) { player?.setPlaybackSpeed(t.coerceIn(0.25f, 3f)) }
+
+    /** A2: bật dịch vụ phát nền (một lần mỗi video), chỉ gọi khi app đang ở trước. */
+    private fun batDichVu(ctx: Context) {
+        if (dvChay) return
+        try { ctx.startService(Intent(ctx, PhatNenService::class.java)); dvChay = true }
+        catch (e: Throwable) { NhatKy.loi("Bật dịch vụ phát nền", e) }
+    }
+
+    private fun hinh(tat: Boolean) {
+        val p = player ?: return
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, tat).build()
+    }
+    private var amGoc = 1f       // âm lượng người dùng chọn cho tiếng video
+    private var heSo = 1f        // 1.6.7: hệ số hạ tiếng gốc khi giọng lồng tiếng đang nói
+    fun amLuong(phanTram: Int) { amGoc = phanTram.coerceIn(0, 100) / 100f; player?.volume = amGoc * heSo }
+    fun heSoGoc(f: Float) { heSo = f.coerceIn(0f, 1f); player?.volume = amGoc * heSo }
+
+    /** P5: bật/tắt phát nền không hình. */
+    fun datNen(ctx: Context, co: Boolean) {
+        val p = player ?: return
+        nen = co
+        hinh(co || tuNen)
+        if (co) batDichVu(ctx)
+        NhatKy.tt(if (co) "Bật phát nền (chỉ tiếng)" else "Tắt phát nền")
+    }
+
+    /** A1/A3: app ra nền (hoặc tắt màn hình). */
+    fun raNen(dangThuNho: Boolean) {
+        val p = player ?: return
+        if (dangThuNho || !p.isPlaying || nen) return
+        if (!dvChay) { p.pause(); NhatKy.tt("App ra nền, dịch vụ phát nền chưa bật → tạm dừng"); return }   // A2: không bật được lúc này
+        tuNen = true; hinh(true)
+        NhatKy.tt("App ra nền → phát tiếp chỉ tiếng")
+    }
+
+    /** A1: quay lại app → bật lại hình (nếu người dùng không tự bật Phát nền). */
+    fun vaoLai() {
+        if (!tuNen) return
+        tuNen = false
+        if (!nen) { hinh(false); NhatKy.tt("Quay lại app → bật lại hình") }
+    }
+
+    fun dong(ctx: Context) {
+        luotMo++
+        LongTieng.dung("đóng video")
+        if (nen) datNen(ctx, false)
+        tuNen = false; hinh(false)
+        player?.stop(); player?.clearMediaItems(); id = ""; loi = ""
+        if (dvChay) { try { ctx.stopService(Intent(ctx, PhatNenService::class.java)) } catch (_: Throwable) {}; dvChay = false }
+    }
+}
+
+/** 1.6.14 Q7: ai được điều khiển phiên phát nền. Tách riêng để test. */
+fun choPhepDieuKhien(tinCay: Boolean, goi: String, minh: String): Boolean =
+    tinCay || goi == minh || goi == "com.android.systemui" || goi == "com.android.bluetooth"

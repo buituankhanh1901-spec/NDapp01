@@ -1,0 +1,544 @@
+// TOÀN BỘ CHỮ HIỂN THỊ. Sửa chữ = sửa ở đây.
+import 'cau_hinh.dart' show kHopDen;
+class Chu {
+  static const tenApp = 'Nghe Dịch 01';
+  // 1.6.11 ủng hộ
+  static const ungHo = 'Ủng hộ';
+  static const ungHoLoiMoi = 'App miễn phí, không quảng cáo. Nếu thấy có ích, mời bạn ủng hộ một ly cà phê.';
+  static const ungHoNhacDau = 'Vừa dịch xong ';
+  static const ungHoNhacCuoi = ' phút. Thấy có ích thì ủng hộ app một chút nhé.';
+  static const ungHoGioiThieu = 'App do một người tự làm, miễn phí và không quảng cáo. Mỗi khoản ủng hộ giúp app được cập nhật tiếp.';
+  static const ungHoHuongDan = 'Bấm "Lưu ảnh QR", rồi mở MoMo hoặc ZaloPay, chọn Quét mã, rồi chọn ảnh vừa lưu trong thư viện.';
+  static const luuQr = 'Lưu ảnh QR';
+  static const daLuuQr = 'Đã lưu ảnh vào thư viện (thư mục Pictures/DichSongNgu)';
+  static const khongLuuQr = 'Không lưu được ảnh. Bạn chụp màn hình rồi quét ảnh đó nhé.';
+  static const chuaCoQr = 'Chưa có mã';
+  static const dong = 'Đóng';
+  static const nguon = 'Nguồn tiếng';
+  static const goc = 'Tiếng trong video';
+  static const dich = 'Dịch sang';
+  static const coChu = 'Cỡ chữ phụ đề';
+  static const cachDich = 'Cách dịch';
+  static const docTo = 'Đọc to bản dịch';
+  static const cheDoTieng = 'Khi đọc bản dịch';
+  static const tiengGoc = 'Tiếng video gốc khi lồng tiếng';
+  static const amLuongDoc = 'Âm lượng giọng đọc';
+  static const longTiengGhiChu = 'Video không bị dừng. Chỉnh to nhỏ tiếng gốc và giọng dịch ở Bộ chỉnh âm thanh bên dưới; app nhớ mức bạn kéo cho lần sau.';
+  static const dungGhiChu = 'Mỗi câu video sẽ dừng lại trong lúc đọc rồi tự phát tiếp.';
+  static const congAi = 'Cổng nối AI';
+  static const thuVienGiong = 'Thư viện giọng đọc';
+  static const boTron = 'Bộ chỉnh âm thanh';
+  static const tiengGocCot = 'Tiếng gốc';
+  static const giongDichCot = 'Giọng dịch';
+  static const boTronGhiChu = 'Vạch màu là mức tiếng đang phát. Kéo thanh để chỉnh to nhỏ riêng từng bên. Trên khung nổi chạm 🎚 để chỉnh ngay khi đang xem. Dừng dịch thì âm lượng trở lại như cũ.';
+  static const boTronChuaChay = 'Bấm "Bắt đầu dịch" để chỉnh và xem mức tiếng.';
+  static const mayDoc = 'Máy đọc';
+  static const nguDieu = 'Ngữ điệu theo cảm xúc';
+  static const nguDieuMoTa = 'Vui, buồn, hỏi, ngạc nhiên… (hay nhất khi dịch bằng AI)';
+  static const tuDoiGiong = 'Tự đổi giọng nam/nữ theo người nói';
+  static const tuDoiGiongMoTa = 'App đoán người trong video là nam hay nữ qua độ cao giọng';
+  static const giongNu = 'Giọng nữ';
+  static const giongNam = 'Giọng nam';
+  static const macDinh = 'Mặc định của máy';
+  static const caiThemGiong = 'Cài thêm giọng (Google)';
+  static const taiDsGiong = 'Tải danh sách giọng';
+  static const khoaEleven = 'Khoá ElevenLabs';
+  static const khoaGemini = 'Khoá Gemini (dùng chung với Cổng nối AI)';
+  static const camXucThu = 'Cảm xúc để nghe thử';
+  static const canMang = 'cần mạng';
+  static const offline = 'offline';
+  static const chuaTai = 'chưa tải';
+  static const giongGhiChu =
+      'Giọng của máy: vào "Cài thêm giọng" → Dịch vụ lời nói của Google → tải thêm giọng Tiếng Việt. '
+      'Giọng Gemini/ElevenLabs cần mạng, đọc tự nhiên và có cảm xúc hơn, nhưng mỗi câu chậm thêm khoảng 1 giây. '
+      'ElevenLabs bản miễn phí: 10.000 ký tự mỗi tháng (khoảng 15 phút đọc). Lỗi hay hết lượt thì app tự dùng giọng của máy.';
+  static const moHinhNho = 'mô hình nhỏ, dịch tiếng Việt kém';
+  static const nenDung = 'nên dùng';
+  static const daDoiMoHinh = 'Mô hình cũ đã ngừng, đã tự chuyển sang';
+  static const chuaCoKhoa = 'Chưa nhập khoá';
+  static const canKhoaAi = 'Chưa nhập khoá AI. Chạm "Cổng nối AI" để nhập, hoặc chọn cách dịch khác.';
+  static const nhaCungCap = 'Nhà cung cấp AI';
+  static const mienPhi = 'Miễn phí';
+  static const traPhi = 'Trả phí';
+  static const khoa = 'Khoá (API key)';
+  static const layKhoa = 'Lấy khoá ở đây';
+  static const moHinhAi = 'Mô hình';
+  static const danhSach = 'Danh sách';
+  static const diaChi = 'Địa chỉ máy chủ (…/chat/completions)';
+  static const thuDich = 'Thử dịch';
+  static const cauThu = 'The bank was muddy after the rain.';
+  static const cauThuDai = 'We sat by the river bank all afternoon. The bank was muddy after the rain, and the water was';
+  static const nguCanhThu = 'We sat by the river all afternoon.';
+  static const chonMoHinh = 'Chọn mô hình';
+  static const aiGhiChu =
+      'Khoá chỉ lưu trong điện thoại này và chỉ gửi tới nhà cung cấp bạn chọn. '
+      'Nhà miễn phí có giới hạn số lần mỗi phút/ngày; hết lượt thì app tự dùng Google dịch. '
+      'Bản miễn phí có thể dùng nội dung gửi lên để cải thiện dịch vụ của họ.';
+  static const docToMoTa = 'Nghe giọng đọc tiếng dịch song song với video';
+  static const tocDoDoc = 'Tốc độ đọc';
+  static const ngheThu = 'Nghe thử';
+  static const caiGiong = 'Cài giọng đọc';
+  static const giongOk = 'Giọng đọc hoạt động. Nếu không nghe thấy, kiểm tra âm lượng.';
+  static const thieuGiong = 'Máy chưa có giọng đọc cho ngôn ngữ này. Bấm "Cài giọng đọc", chọn Dịch vụ lời nói của Google, tải giọng Tiếng Việt.';
+  static const khongCoGiong = 'Máy chưa có bộ giọng đọc. Bấm "Cài giọng đọc" để cài Dịch vụ lời nói của Google.';
+  static const docMic = 'Khi dùng nguồn Micro, app tạm ngừng nghe lúc đang đọc. Nên đeo tai nghe.';
+  static const batDau = 'Bắt đầu dịch';
+  static const dung = 'Dừng dịch';
+  static const hopDen = 'Hộp đen';
+  static const copy = 'Copy nhật ký';
+  static const daCopy = 'Đã copy nhật ký, dán gửi cho người hỗ trợ';
+  static const moHinh = 'Bộ nhận giọng + bộ dịch (tải 1 lần, dùng offline)';
+  static const taiVe = 'Tải về';
+  static const daCo = 'Đã sẵn sàng';
+  static const dangTai = 'Đang tải…';
+  static const chuaCo = 'Chưa tải';
+  static const canTai = 'Cần tải bộ nhận giọng cho ngôn ngữ này trước.';
+  static const canQuyenNoi = 'Cần cho phép "Hiển thị trên ứng dụng khác" để phụ đề nổi lên trên app video. Bật xong quay lại bấm Bắt đầu.';
+  static const canMic = 'Cần quyền ghi âm để nghe tiếng video (app không lưu âm thanh).';
+  static const tuChoiChup = 'Bạn đã bấm Huỷ ở bước cho phép thu tiếng.';
+  static const canAndroid10 = 'Thu tiếng app khác cần Android 10 trở lên. Hãy chọn nguồn Micro.';
+  static const dangChay = 'Đang dịch. Mở app video bất kỳ, phụ đề sẽ nổi lên trên.';
+  static const huongDan =
+      '1. Chọn ngôn ngữ, bấm Tải về (cần mạng, chỉ 1 lần).\n'
+      '2. Bấm Bắt đầu dịch, cho phép các quyền.\n'
+      '3. Mở app video. Khung phụ đề nổi lên: kéo để di chuyển, chạm × để tắt.\n'
+      'Nếu khung chỉ báo "Không nghe thấy tiếng": app đó chặn thu tiếng, hãy chọn nguồn Micro.';
+  static const loi = 'Có lỗi';
+  static const phienDich = 'Phiên dịch viên';
+  static const ngheBang = 'Nghe tiếng bằng';
+  static const theLoai = 'Thể loại video';
+  static const xungHo = 'Xưng hô mặc định';
+  static const tuDien = 'Từ điển riêng (mỗi dòng: gốc = dịch)';
+  static const tuDienGoiY = 'Iron Man = Người Sắt\nTony = Tony';
+  static const xemSkill = 'Xem cách phiên dịch viên làm việc';
+  static const canKhoaGroq = 'Nghe bằng Whisper cần khoá Groq (miễn phí). Vào "Phiên dịch viên" hoặc "Cổng nối AI" → chọn Groq → nhập khoá, hoặc chọn nghe bằng Vosk.';
+  static const khoaGroq = 'Khoá Groq (dùng cho phần nghe Whisper)';
+  static const thuKhoaGroq = 'Thử khoá Groq';
+  static const khoaGroqOk = 'Khoá Groq dùng được.';
+  static const phienDichGhiChu =
+      'Phiên dịch viên ưu tiên: dịch ĐÚNG nghĩa → ĐỦ ý → rồi mới nhanh → rồi đến ngữ điệu. '
+      'Câu người nói chưa nói hết sẽ được giữ lại, ghép với đoạn sau rồi mới dịch, nên phụ đề có thể chậm hơn tiếng 2–4 giây. '
+      'Tên riêng, thuật ngữ đã dịch được nhớ suốt lần xem để dịch thống nhất.';
+  static const conLai = 'Giữ lại chờ câu sau';
+  static const luuSrt = 'Lưu phụ đề song ngữ (.srt)';
+  static const luuSrtGhiChu = 'Khi dừng, lưu vào Download/DichSongNgu. Ghi dần từng câu ra máy nên xem lâu cũng không tốn bộ nhớ.';
+  static const soThuatNgu = 'Sổ thuật ngữ đã học';
+  static const soThuatNguGhiChu =
+      'Tên riêng, thuật ngữ AI đã dịch được nhớ qua các lần xem. Lần sau gặp lại, AI được nhắc cách dịch cũ nên dịch thống nhất ngay (không cần huấn luyện). Mục nào dịch sai thì xoá đi.';
+  static const soTrong = 'Chưa học được thuật ngữ nào. Xem video bằng AI là app tự ghi lại.';
+  static const xoaHet = 'Xoá hết';
+
+  // ---- 1.6.0: video YouTube ----
+  static const theVideo = 'Video trên mạng';
+  static const theVideoMoTa = 'Hoặc trong app video bấm Chia sẻ, chọn Nghe Dịch 01';
+  static const manVideo = 'Video trên mạng';
+  static const oLink = 'Link video';
+  static const dan = 'Dán';
+  static const layPhuDe = 'Lấy phụ đề';
+  static const dangLay = 'Đang lấy phụ đề…';
+  static const phuDeNguoiLam = 'phụ đề do người làm';
+  static const phuDeTuDong = 'phụ đề tự động của video';
+  static const tuBoNho = 'đã lưu trên máy';
+  static const doan = 'đoạn';
+  static const cacTieng = 'Video có phụ đề';
+  static const ghiChuVideo = 'Lấy phụ đề xong, bấm "Dịch cả bài" để dịch sang tiếng Việt, rồi "Xem trong app" để xem song ngữ. Bản sau sẽ đọc tiếng Việt khớp giờ.';
+  // 1.6.2: dịch cả bài
+  static const dichCaBai = 'Dịch cả bài';
+  // 1.6.4: khu AI
+  static const dungChoDichBai = 'Dùng cho Dịch cả bài';
+  static const dungChoDichBaiPhu = 'Bật thì nhà này nhận một phần việc khi dịch cả bài (nhiều nhà dịch song song cho nhanh).';
+  static const ghiChuMistral = 'Lưu ý: gói miễn phí của Mistral có thể dùng nội dung gửi đi (phụ đề) để huấn luyện mô hình. Tắt công tắc này nếu không muốn.';
+  static const ghiChuTraPhi = 'Nhà trả phí: bật thì mỗi lần dịch cả bài có thể bị tính tiền vào tài khoản của bạn.';
+  static const dichTiep = 'Dịch tiếp';
+  static const dangDocLuot = 'Đang đọc lướt để chốt tên riêng, thuật ngữ…';
+  static const dangDich = 'Đang dịch';
+  static const cau = 'câu';
+  static const dungDich = 'Dừng';
+  static const daDichXong = 'Đã dịch xong';
+  static const khongCoKhoaAi = 'Chưa có khoá AI nên sẽ dịch bằng Google Dịch (kém tự nhiên hơn). Thêm khoá Gemini hoặc Groq miễn phí ở "Cổng nối AI" để dịch hay hơn.';
+  static const loiDichBai = {
+    'banViecKhac': 'Đang dịch một video khác. Chờ dịch xong, hoặc mở lại video đó và bấm Dừng.',
+    'loi': 'Dịch bị lỗi giữa chừng. Phần đã dịch vẫn còn, bấm "Dịch tiếp" để thử lại.',
+  };
+  static const loiPhuDe = {
+    'khongPhaiLink': 'Đây không phải link video hợp lệ.',
+    'laDanhSachPhat': 'Đây là link danh sách phát. Hãy mở từng video rồi bấm Chia sẻ.',
+    'khongMang': 'Không kết nối được máy chủ video. Kiểm tra mạng rồi thử lại.',
+    'biChan': 'Máy chủ video tạm chặn vì hỏi nhiều quá. Đợi vài phút rồi thử lại, hoặc đổi Wi-Fi/4G.',
+    'canDangNhap': 'Video giới hạn tuổi hoặc cần đăng nhập, app chưa lấy được phụ đề.',
+    'khongXemDuoc': 'Video không xem được (đã xoá, riêng tư hoặc bị chặn ở Việt Nam).',
+    'khongCoPhuDe': 'Video này không có phụ đề. Bản sau sẽ nghe tiếng bằng Whisper để làm phụ đề.',
+    'canPoToken': 'Nguồn video đổi cách bảo vệ phụ đề của video này.${kHopDen ? ' Gửi hộp đen để mình sửa.' : ''}',
+    'khongDocDuoc': 'Không đọc được phụ đề trả về.${kHopDen ? ' Gửi hộp đen để mình sửa.' : ''}',
+  };
+
+  // ---- 1.6.1: trình phát trong app ----
+  static const xemTrongApp = 'Xem trong app';
+  static const tiengVideo = 'Tiếng video';
+  static const doiKieu = 'Đổi kiểu';
+  static const cacCau = 'Các câu';
+  static const dangNoi = 'ĐANG NÓI';
+  static const chuaNoi = 'CHƯA BẮT ĐẦU';
+  static const cauTruoc = 'Câu trước';
+  static const ngheLai = 'Nghe lại';
+  static const cauSau = 'Câu sau';
+  static const loiPhat = 'Video này không phát được trong app (chủ video không cho phát ngoài trang gốc, hoặc mạng lỗi).';
+  static const moBangYoutube = 'Mở bằng app gốc';
+
+  // ---- 1.6.5: YouTube trong app ----
+  static const timHoacDan = 'Tìm hoặc dán link video';
+  static const xemTiep = 'Xem tiếp';
+  static const thinhHanh = 'Thịnh hành';
+  static const daXem = 'Đã xem';
+  static const daDich = 'Đã dịch';
+  static const tuDonThuHai = 'Tự dọn thứ Hai';
+  static const kBanDaDich = 'Bản đã dịch';
+  static const kDoNet = 'Độ nét';
+  static const kKieuDs = 'Danh sách';
+  static const locTamHong = 'Bộ lọc tạm không dùng được, đang hiện kết quả không lọc';
+  static const nhapTakeout = 'Nhập kênh từ Google Takeout';
+  static const takeoutKhongCo = 'File không có kênh nào (cần subscriptions.csv)';
+  static const takeoutDaThem = 'Đã thêm';
+  static const kenhChu = 'kênh';
+  static const timTrongKenh = 'Tìm trong kênh';
+  static const tronBai = 'Trộn bài';
+  static const khongCoKq = 'Không có kết quả';
+  static const khungNoi = 'Khung nổi';
+  static const veThanh = 'Về dạng thanh';
+  static const anChu = 'Không chữ (chỉ video)';
+  static const hienChu = 'Hiện chữ';
+  static const giu2x = 'giữ tay để xem 2x';
+  static const lapLaiVideo = 'Lặp lại video';
+  static const khongQuanTam = 'Không quan tâm';
+  static const khongDeXuatKenh = 'Không đề xuất kênh này';
+  static const daAnVideo = 'Đã ẩn video khỏi đề xuất';
+  static const daAnKenh = 'Sẽ không đề xuất kênh';
+  static const daAnTom = 'Đã ẩn';
+  static const boAnHet = 'Bỏ ẩn hết';
+  static const boLocTim = 'Bộ lọc tìm kiếm';
+  static const locLoai = 'Loại';
+  static const locThoiLuong = 'Thời lượng';
+  static const locNgay = 'Ngày tải lên';
+  static const locUuTien = 'Ưu tiên';
+  static const locDacDiem = 'Đặc điểm';
+  static const datLai = 'Đặt lại';
+  static const apDung = 'Áp dụng';
+  static const timBangGiong = 'Tìm bằng giọng nói';
+  static const kChuaLamMoi = 'Mạng chậm hoặc chưa tải được video — đang hiện danh sách lần trước';
+  static const kMangCham = 'Mạng đang rất chậm hoặc chưa tải được video. Kiểm tra 4G/Wi-Fi rồi bấm Thử lại.';
+  static const kXemDu = 'Xem đầy đủ';
+  static const kDangDungGhi = 'Đang tạm dừng ghi lịch sử';
+  static const lichSuTim = 'Lịch sử tìm kiếm';
+  static const hoiXoaHetTim = 'Xoá toàn bộ lịch sử tìm kiếm?';
+  static const hoiXoaHetXem = 'Xoá toàn bộ lịch sử xem? Không lấy lại được.';
+  static const kXoaToanBo = 'Xoá toàn bộ';
+  static const kDangTai = 'Đang tải';
+  static const kDaTaiNut = 'Đã tải';
+  static const kGiong = 'Giọng';
+  static const aiCungDich = 'AI cùng dịch';
+  static const themAi = 'Thêm AI';
+  static const dangCungDich = 'đang cùng dịch';
+  static const chuaCoAiBat = 'Chưa có AI nào bật. App dùng Google dịch. Bấm Thêm AI, nhập khoá rồi bật.';
+  static const hetLuotChuyen = 'Hết lượt thì tự chuyển nhà khác, cuối cùng là Google dịch.';
+  static const dangSuaBenDuoi = 'Đang sửa ở phần dưới';
+  static const daCoKhoaDangBat = 'Có khoá · đang dịch chung';
+  static const daCoKhoaDangTat = 'Có khoá · đang tắt';
+  static const kKhopTruoc = 'Chỗ trước';
+  static const kKhopSau = 'Chỗ sau';
+  static const kDongTim = 'Đóng tìm';
+  static const kDangTaoGiong = 'Đang tạo giọng lồng tiếng';
+  static const kKieuRap = 'Rạp phim';
+  static const kKieuTo = 'Câu to';
+  static const kTuDong = 'Tự động';
+  static const kDoNetChiGoc = 'Chỉ chọn được ở trình phát không quảng cáo';
+  static const giu = 'giữ';
+  static const giuLai = 'Giữ lại';
+  static const boGiuLai = 'Bỏ giữ lại';
+  static const daGiuLai = 'giữ lại';
+  static const chuaXem = 'Chưa xem video nào.';
+  static const chuaDich = 'Chưa dịch video nào. Mở video rồi bấm Dịch.';
+  static const khongTai = 'Không tải được. Kéo xuống để thử lại.';
+  static const khongThay = 'Không thấy video nào.';
+  static const thuLai = 'Thử lại';
+  static const daXoaTuan = 'Đã dọn bản dịch tuần trước';
+  // nút dưới video (một chữ ngắn)
+  static const nutDich = 'Dịch';
+  static const nutThuNho = 'Thu nhỏ';
+  static const nutPhatNen = 'Phát nền';
+  static const nutKieu = 'Kiểu';
+  static const xemNgang = 'Xem ngang';
+  static const thoatNgang = 'Thoát xem ngang';
+  static const motDong = 'Đang hiện 1 dòng, chạm để hiện 2 dòng';
+  static const haiDong = 'Đang hiện 2 dòng, chạm để còn 1 dòng';
+  static const tamDung = 'Tạm dừng';
+  static const tiepTuc = 'Phát tiếp';
+  static const khongThuNho = 'Máy này không hỗ trợ cửa sổ nhỏ.';
+  static const khongPhatNen = 'Video này đang phát bằng trình phát nhúng, không phát nền được.';
+  static const batPhatNen = 'Đã bật phát nền: tắt màn hình vẫn nghe được.';
+  static const tatPhatNen = 'Đã tắt phát nền.';
+  static const dangLayPhuDe = 'Đang lấy phụ đề…';
+  static const khongCoPhuDe = 'Video này không có phụ đề để dịch.';
+  static const dangDichCau = 'Đang dịch';
+
+  // ---- 1.6.6 ----
+  static const deXuat = 'Đề xuất';
+  // 1.6.12: kênh theo dõi, nút Lưu
+  static const kenhTab = 'Kênh';
+  static const kenhDon = 'kênh';
+  static const locKenh = 'Lọc trong kênh đã theo dõi';
+  static const sapMoiTheoDoi = 'Mới theo dõi';
+  static const sapAz = 'Tên A–Z';
+  static const sapCoMoi = 'Có video mới';
+  static const moi = 'mới';
+  static const daBoTheoDoi = 'Đã bỏ theo dõi';
+  static const khongKhopKenh = 'Không có kênh nào khớp';
+  static const chuaTheoDoiKenh = 'Chưa theo dõi kênh nào.\nBấm Theo dõi ở trang kênh hoặc dưới video.';
+  static const luu = 'Lưu';
+  static const luuVao = 'Lưu video vào';
+  static const nhanVungVideo = 'Video. Chạm để hiện nút điều khiển';
+  static const nhanTuaToiCau = 'Bấm để tua tới câu này';
+  static const camOnUngHo = 'Cảm ơn bạn!';
+  static const camOnHuongDan = 'Mở MoMo hoặc ZaloPay, chọn Quét mã rồi chọn ảnh vừa lưu.';
+  static const daLuu = 'Đã lưu';
+  static const deXuatTrong = 'Theo dõi vài kênh hoặc xem vài video để có đề xuất.';
+  static const chuaCoDs = 'Chưa có danh sách phát. Bấm ⋮ ở một video rồi chọn "Thêm vào danh sách phát".';
+  static const cuaSoNho = 'Cửa sổ nhỏ';
+  static const phatTiepTheo = 'Phát tiếp theo';
+  static const themVaoDs = 'Thêm vào danh sách phát';
+  static const xemSau = 'Xem sau';
+  static const boXemSau = 'Bỏ khỏi Xem sau';
+  static const daThemXemSau = 'Đã thêm vào Xem sau';
+  static const daBoXemSau = 'Đã bỏ khỏi Xem sau';
+  static const chiaSe = 'Chia sẻ';
+  static const daThemHangCho = 'Sẽ phát sau video này';
+  static const chonDs = 'Chọn danh sách phát';
+  static const taoDsMoi = 'Tạo danh sách mới';
+  static const tenDs = 'Tên danh sách';
+  static const huyBo = 'Huỷ';
+  static const tao = 'Tạo';
+  static const daThemVao = 'Đã thêm vào';
+  static const daCoTrong = 'Video đã có trong';
+  static const them = 'Thêm';
+  static const theoDoi = 'Theo dõi';
+  static const dangTheoDoi = 'Đang theo dõi';
+  static const nguoiTheoDoi = 'người theo dõi';
+  static const videoMoi = 'Video mới';
+  static const xoaDs = 'Xoá danh sách';
+  static const phatTatCa = 'Phát tất cả';
+  static const dsTrong = 'Danh sách trống.';
+  static const boKhoiDs = 'Bỏ khỏi danh sách';
+  static const tabPhuDe = 'Phụ đề';
+  static const tiepTheo = 'Tiếp theo';
+  static const xemTatCa = 'Xem tất cả';
+  static const phuDeDangTat = 'Phụ đề đang tắt';
+  static const batLai = 'Bật';
+  static const tatPhuDe = 'Tắt phụ đề';
+  static const batPhuDe = 'Bật phụ đề';
+  static const caiDatPhat = 'Cài đặt phát';
+  static const tocDo = 'Tốc độ';
+  static const henGioTat = 'Hẹn giờ tắt';
+  static const thuong = 'Thường';
+  static const hetVideo = 'Hết video';
+  static const tat = 'Tắt';
+  static const hoanTac = 'Hoàn tác';
+  static const tatSau = 'Tắt sau';
+  static const hangCho = 'Hàng chờ';
+  static const chuaCoLienQuan = 'Chưa tải được video liên quan.';
+  static const tatVideo = 'Tắt video';
+  static const moLaiVideo = 'Mở lại video';
+
+  // ---- 1.6.6.1 ----
+  static const moKhoa = 'Mở khoá';
+  static const khoaMan = 'Khoá màn hình';
+  static const lapCau = 'Lặp câu này';
+  static const lapTu = 'Lặp từ';
+  static const denDay = 'đến câu này';
+  static const luuSoTay = 'Lưu vào sổ tay';
+  static const chepCau = 'Chép câu';
+  static const daLuuSoTay = 'Đã lưu vào sổ tay';
+  static const daCoSoTay = 'Câu này đã có trong sổ tay';
+  static const daChep = 'Đã chép';
+  static const dangLap = 'Đang lặp';
+  static const xemNghia = 'Xem nghĩa';
+  static const soTay = 'Sổ tay câu';
+  static const soTayTrong = 'Chưa lưu câu nào. Giữ tay vào một câu phụ đề rồi chọn "Lưu vào sổ tay".';
+  static const canBang = 'Cân bằng tiếng nói';
+  static const canBangPhu = 'Tiếng nói rõ hơn, nhạc nền nhỏ lại';
+  static const cheDoHoc = 'Chế độ học';
+  static const cheDoHocPhu = 'Ẩn tiếng Việt, che một từ tiếng Anh để tự đoán';
+  static const locVideo = 'Lọc video';
+  static const anShorts = 'Ẩn Shorts';
+  static const doDai = 'Độ dài video';
+  static const tatCa = 'Tất cả';
+  static const duoi4 = 'Dưới 4 phút';
+  static const tu4den20 = '4–20 phút';
+  static const tren20 = 'Trên 20 phút';
+  static const dichTieuDe = 'Dịch tiêu đề sang tiếng Việt';
+
+  // ---- 1.6.6.2 ----
+  static const moTrenYoutube = 'Mở bằng app gốc';
+  static const tuPhatTiep = 'Tự phát video tiếp theo';
+  static const tuPhatTiepPhu = 'Hết video thì phát video liên quan sau 5 giây';
+  static const theTrangChu = 'Trang chủ';
+  static const theKenhVideo = 'Video';
+  static const theShorts = 'Shorts';
+  static const theTrucTiep = 'Trực tiếp';
+  static const theDanhSach = 'Danh sách phát';
+  static const theGioiThieu = 'Giới thiệu';
+  static const nguoiDangKy = 'người đăng ký';
+  static const xemThem = '…xem thêm';
+  static const dangTrucTiep = 'Đang phát trực tiếp · mở bằng app gốc';
+  static const theRong = 'Kênh chưa có nội dung ở mục này';
+  static const video = 'video';
+  static const xemCaDanhSach = 'Xem toàn bộ danh sách phát';
+  static const moTaKenh = 'Mô tả';
+  static const chuaCoMoTa = 'Kênh chưa viết mô tả';
+  static const dichSangViet = 'Dịch sang tiếng Việt';
+  static const xemBanGoc = 'Xem bản gốc';
+  static const dichLoi = 'Chưa dịch được, thử lại sau';
+  static const xemBaiDang = 'Xem bài đăng của kênh trên app gốc';
+  static const baiDangGhiChu = 'Bài đăng cộng đồng chỉ xem được trên app gốc';
+  // ---- 1.6.6.3 ----
+  static const daDichCau = 'Đã dịch';
+  // ---- 1.6.7 lồng tiếng ----
+  static const longTieng = 'Lồng tiếng';
+  static const longTiengPhu = 'Đọc bản dịch tiếng Việt khớp giờ người nói';
+  static const amThanh = 'Âm thanh';
+  static const giong = 'Giọng';
+  static const ltNu = 'Nữ';
+  // 1.6.8 chọn giọng
+  static const ltTam = ' (tạm)';
+  static const ltTuOnDinh = 'Tự động ổn định';
+  static const ltTuOnDinhBat = 'Giọng đang đọc lỗi thì chuyển sang giọng kế tiếp theo thứ tự bạn đặt, video không bao giờ mất giọng';
+  static const ltTuOnDinhTat = 'Tắt: giọng chính bận thì đoạn đó nghe tiếng gốc';
+  static const ltDuPhong = 'Thứ tự dự phòng: ';
+  static const ltTrongMay = 'Trong máy';
+  static const ltGemini = 'Gemini qua mạng';
+  static const ltGhiChuMay = 'Không cần mạng · không giới hạn';
+  static const ltGhiChuGem = 'Cần mạng · dùng khoá Gemini miễn phí, có giới hạn lượt mỗi ngày';
+  static const ltChuaKhoaGem = 'Chưa có khoá Gemini — nhập ở Cổng nối AI để dùng các giọng này';
+  static const ltGoogleMay = 'Google trong máy';
+  static const ltDoiSang = 'Đổi sang ';
+  static const ltTuCauSau = ' từ câu tiếp theo';
+  static const ltDangNghe = 'Đang phát thử giọng ';
+  // 1.6.9 thứ tự dự phòng + tìm giọng
+  static const ltGeminiNgan = 'Gemini';
+  static const ltLocTat = 'Tất cả';
+  static const ltLocDung = 'Đang dùng';
+  static const ltTimGiong = 'Tìm giọng: tên, nữ, nam, ấm…';
+  static const ltSapXep = 'Sắp xếp';
+  static const ltThuTu = 'Thứ tự dự phòng';
+  static const ltThuTuGiaiThich = 'Số 1 là giọng chính. Giọng nào lỗi hay hết lượt thì đọc bằng giọng kế tiếp.';
+  static const ltXong = 'Xong';
+  static const ltKhongToiLuot = 'Không tới lượt';
+  static const ltGiongChinh = 'Giọng chính · ';
+  static const ltLen = 'Lên';
+  static const ltXuong = 'Xuống';
+  static const ltBo = 'Bỏ khỏi thứ tự';
+  static const ltThemGiong = 'Thêm giọng';
+  static const ltLuonGiuMay = 'Luôn giữ ít nhất một giọng trong máy để video không bao giờ mất giọng. Giọng đứng sau giọng trong máy đầu tiên sẽ không tới lượt.';
+  static const ltCoTheThem = ' giọng có thể thêm';
+  static const ltDaThem = 'Đã thêm ';
+  static const ltGoThem = 'Gõ thêm để lọc bớt — còn ';
+  static const ltGiongChuaHien = ' giọng chưa hiện';
+  static const ltChamLenSo1 = ' · chạm một giọng để đưa lên số 1';
+  static const ltLaGiongChinh = ' là giọng chính';
+  static const ltNam = 'Nam';
+  static const tocGiong = 'Tốc độ giọng';
+  static const amGiong = 'Âm lượng giọng Việt';
+  static const gocKhiNoi = 'Tiếng gốc khi giọng Việt nói';
+  static const gocLucIm = 'Tiếng gốc lúc không đọc';
+  static const ltNgheThu = 'Nghe thử giọng';
+  static const giongDaTao = 'Giọng';
+  static const gioCau = 'theo giờ câu';
+
+  // ---- 1.7.3 giao diện K ----
+  static const huy = 'Huỷ';
+  static const xoa = 'Xoá';
+  static const kTrangChu = 'Trang chủ';
+  static const kClip = 'Clip';
+  static const kKenh = 'Kênh';
+  static const kCuaToi = 'Của tôi';
+  static const kTatCa = 'Tất cả';
+  static const kTim = 'Tìm kiếm';
+  static const kXem = 'Xem';
+  static const kLuu = 'Lưu';
+  static const kDaLuu = 'Đã lưu';
+  static const kChiaSe = 'Chia sẻ';
+  static const kTai = 'Tải';
+  static const kKenhBan = 'Kênh bạn theo dõi';
+  static const kChuaCoGi = 'Chưa có video nào. Kéo xuống để tải lại.';
+  static const kClipTrong = 'Chưa lấy được video ngắn nào.';
+  static const kVuotClip = 'Vuốt lên để xem clip tiếp';
+  static const kQuanLyKenh = 'Kênh đang theo dõi';
+  static const kQuanLy = 'Quản lý';
+  static const kChuaTheoDoi = 'Bạn chưa theo dõi kênh nào. Mở một video rồi bấm Theo dõi.';
+  static const kVideoMoiKenh = 'Video mới từ kênh bạn theo dõi';
+  static const kLichSu = 'Lịch sử xem';
+  static const kDungGhi = 'Tạm dừng ghi';
+  static const kGhiLai = 'Ghi lại';
+  static const kChuaXem = 'Chưa xem video nào.';
+  static const kXemSau = 'Xem sau';
+  static const kChuaLuu = 'Chưa lưu video nào.';
+  static const kDaTai = 'Đã tải';
+  static const kChuaTai = 'Chưa tải video nào. Bấm "Tải" ở trang xem video.';
+  static const kHuyTai = 'Huỷ tải';
+  static const kXoaTep = 'Xoá file';
+  static const kHoiXoaTep = 'Xoá file này khỏi máy?';
+  static const kChiAmThanh = 'Chỉ âm thanh';
+  static const kVideo = 'Video';
+  static const kDangPhatTep = 'Đang phát video đã tải. Mở thanh phát nhỏ để xem.';
+  static const kDangNgheTep = 'Đang phát âm thanh đã tải.';
+  static const kSoTu = 'Sổ từ';
+  static const kSoTuTrong = 'Chạm vào một từ tiếng Anh ở thẻ Song ngữ để tra nghĩa và lưu.';
+  static const kKhac = 'Khác';
+  static const kDeXuatSach = 'Đề xuất sạch';
+  static const kDeXuatSachMoTa = 'Ẩn Shorts và video có tiêu đề giật tít';
+  static const kHopDenMoTa = 'Copy nhật ký để báo lỗi';
+  static const kThuNhoTrongApp = 'Thu nhỏ';
+  static const kTiengGoc = 'Tiếng gốc';
+  static const kTaiVe = 'Tải về';
+  static const kTaiVideo = 'Tải video';
+  static const kTaiAmThanh = 'Chỉ tải âm thanh';
+  static const kTaiGhiChu = 'File lưu trong máy (thư mục Movies hoặc Music / NgheDich), xem được khi không có mạng.';
+  static const kDangTaiVideo = 'Đang tải video. Xem tiến độ ở thẻ Của tôi.';
+  static const kDangTaiAmThanh = 'Đang tải âm thanh. Xem tiến độ ở thẻ Của tôi.';
+  static const kDaTaiRoi = 'Video này đã tải rồi. Mở ở thẻ Của tôi.';
+  static const kDangTaiRoi = 'Video này đang tải.';
+  static const kTaiLoi = 'Không tải được';
+  static const kThem = '...thêm';
+  static const kThuGon = 'Thu gọn';
+  static const kXemBanGoc = 'Xem bản gốc';
+  static const kXemBanDich = 'Xem bản dịch';
+  static const kSongNgu = 'Song ngữ';
+  static const kTomTat = 'Tóm tắt';
+  static const kChuong = 'Chương';
+  static const kBinhLuan = 'Bình luận';
+  static const kTimLoi = 'Tìm trong lời nói';
+  static const kKhongThayLoi = 'Không có chỗ nào nói';
+  static const kChoNoi = 'chỗ nói';
+  static const kChamDeNhay = 'Chạm để nhảy tới.';
+  static const kKhongTraDuoc = 'Không tra được nghĩa (cần mạng).';
+  static const kNghePhatAm = 'Nghe phát âm';
+  static const kLuuSoTu = 'Lưu vào sổ từ';
+  static const kDaLuuTu = 'Đã lưu vào sổ từ';
+  static const kTuDaCo = 'Từ này đã có trong sổ từ';
+  static const kCanKhoaAi = 'Cần khoá AI. Vào Cài đặt → Cổng nối AI để nhập khoá miễn phí.';
+  static const kAiLoi = 'AI báo lỗi';
+  static const kTomTatAi = 'TÓM TẮT BẰNG AI';
+  static const kDangTomTat = 'Đang đọc phụ đề và tóm tắt…';
+  static const kTomTatTat = 'Tóm tắt đang tắt. Bấm nút dưới để AI đọc phụ đề và tóm tắt video này bằng tiếng Việt.';
+  static const kTomTatNut = 'Tóm tắt video này';
+  static const kAiGhiChu = 'Dùng khoá AI của bạn, chỉ chạy khi bạn bấm.';
+  static const kDangChiaChuong = 'Đang chia chương…';
+  static const kKhongCoChuong = 'Video này không có chương.';
+  static const kChiaChuongNut = 'Chia chương bằng AI';
+  static const kChuongDoAi = 'Chương do AI chia từ phụ đề.';
+  static const kBinhLuanTat = 'Chủ video đã tắt bình luận.';
+  static const kXemThemBl = 'Xem thêm bình luận';
+  static const kChuaCoBl = 'Chưa có bình luận.';
+  static const kGhim = 'Đã ghim';
+  static const kTraLoi = 'trả lời';
+  static const kDichBl = 'Dịch';
+  static const kAmLuong = 'Âm lượng';
+}
