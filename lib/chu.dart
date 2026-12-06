@@ -182,6 +182,7 @@ class Chu {
   static const cauTruoc = 'Câu trước';
   static const ngheLai = 'Nghe lại';
   static const cauSau = 'Câu sau';
+  static const loiBiChan = 'Máy chủ video đang chặn mạng này. Đổi Wi-Fi hoặc 4G rồi bấm Thử lại.';
   static const loiPhat = 'Video này không phát được trong app (chủ video không cho phát ngoài trang gốc, hoặc mạng lỗi).';
   static const moBangYoutube = 'Mở bằng app gốc';
 

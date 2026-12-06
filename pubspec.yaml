@@ -1,7 +1,7 @@
 name: dich_song_ngu
 description: Dịch song ngữ trực tiếp cho video trên mọi app (YouTube, TikTok, trình phát...).
 publish_to: 'none'
-version: 1.7.4+52
+version: 1.7.5+53
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -11,6 +11,11 @@ dependencies:
     sdk: flutter
   shared_preferences: ^2.3.0
   youtube_player: ^4.0.3
+
+# 1.7.4.1: bản sửa của trình phát nhúng (giữ cookie), xem third_party/youtube_player_android/SUA_DOI.md
+dependency_overrides:
+  youtube_player_android:
+    path: third_party/youtube_player_android
 
 dev_dependencies:
   flutter_test:

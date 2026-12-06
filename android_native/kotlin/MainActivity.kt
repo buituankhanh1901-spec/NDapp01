@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        ChongChan.app = applicationContext   // 1.7.4.1: WebView ẩn chạy BotGuard cần Context
         NhatKy.datBatCrash()   // 1.6.14 Q1: ghi hộp đen rồi để Android đóng app như thường (không đứng hình)
         NhatKy.raLogcat = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0   // Q4
         kenh = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dich_song_ngu/dong_co")

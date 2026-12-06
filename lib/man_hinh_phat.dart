@@ -934,8 +934,15 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(KichThuoc.le, 10, KichThuoc.le, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(Chu.loiPhat,
+          Text(laBiChan(_loi) ? Chu.loiBiChan : Chu.loiPhat,
               style: TextStyle(color: _toi ? Mau.loi : Mau.chuLoi(context))),
+          if (_khung is KhungPhatTuDong)
+            TextButton.icon(
+              key: const Key('nutThuLaiPhat'),
+              onPressed: () => (_khung as KhungPhatTuDong).thuLai(),
+              icon: const Icon(Icons.refresh),
+              label: const Text(Chu.thuLai),
+            ),
           TextButton.icon(
             key: const Key('nutMoYoutube'),
             onPressed: () {

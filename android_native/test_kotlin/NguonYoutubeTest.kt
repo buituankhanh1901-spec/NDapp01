@@ -26,4 +26,11 @@ class NguonYoutubeTest {
         println("LUONG ${p.ten} ${p.giay}s ${p.moTa()} dash=${p.hinh?.dash?.length}")
         assertNotNull(p.hinh?.dash ?: p.gop)
     }
+
+    @org.junit.Test fun ngayIso() {
+        val bayGio = java.time.Instant.parse("2026-12-07T12:00:00Z")
+        org.junit.Assert.assertEquals("3 ngày trước", NguonYoutube.lucTuNgay("2026-12-04T02:02:05-08:00", bayGio))
+        org.junit.Assert.assertEquals("2 tuần trước", NguonYoutube.lucTuNgay("2026-11-20", bayGio))
+        org.junit.Assert.assertEquals(null, NguonYoutube.lucTuNgay("3 days ago", bayGio))
+    }
 }

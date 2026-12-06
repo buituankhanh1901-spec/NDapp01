@@ -446,12 +446,11 @@ packages:
     source: hosted
     version: "4.0.3"
   youtube_player_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: youtube_player_android
-      sha256: fbeccc363e0dae29b5839afb1df48d436e69b3e8cff1cfbd32d529c7bf861d26
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/youtube_player_android"
+      relative: true
+    source: path
     version: "0.1.2"
   youtube_player_darwin:
     dependency: transitive

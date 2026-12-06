@@ -83,6 +83,8 @@ object NguonYoutube {
     @Synchronized fun bat() {                                                       // Y7
         if (daBat) return
         NewPipe.init(TaiTrang(), Localization("vi", "VN"), ContentCountry("VN"))
+        // 1.7.4.1 chống chặn (hướng A): gửi kèm poToken từ BotGuard khi lấy luồng video
+        org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor.setPoTokenProvider(ChongChan)
         daBat = true
     }
 
@@ -122,8 +124,28 @@ object NguonYoutube {
     private val DON_VI = mapOf("second" to "giây", "minute" to "phút", "hour" to "giờ", "day" to "ngày", "week" to "tuần", "month" to "tháng", "year" to "năm")
     /** "3 days ago" → "3 ngày trước"; "Streamed 2 hours ago" → "Phát trực tiếp 2 giờ trước"; dạng khác giữ nguyên. */
     fun lucViet(s: String): String {
+        lucTuNgay(s)?.let { return it }   // 1.7.4.1: ngày dạng 2026-12-04T02:02:05-08:00 → "3 ngày trước"
         val m = Regex("""^(Streamed )?(\d+) (second|minute|hour|day|week|month|year)s? ago$""").find(s.trim()) ?: return s
         return (if (m.groupValues[1].isNotEmpty()) "Phát trực tiếp " else "") + m.groupValues[2] + " " + DON_VI[m.groupValues[3]] + " trước"
+    }
+
+    /** Ngày ISO (có hoặc không có giờ) → "x phút/giờ/ngày/tuần/tháng/năm trước". Không phải ngày ISO → null. */
+    fun lucTuNgay(s: String, bayGio: java.time.Instant = java.time.Instant.now()): String? {
+        val t = s.trim()
+        if (!Regex("""^\d{4}-\d{2}-\d{2}""").containsMatchIn(t)) return null
+        val luc = try { java.time.OffsetDateTime.parse(t).toInstant() } catch (_: Exception) {
+            try { java.time.LocalDate.parse(t.take(10)).atStartOfDay(java.time.ZoneOffset.UTC).toInstant() } catch (_: Exception) { return null }
+        }
+        val giay = java.time.Duration.between(luc, bayGio).seconds.coerceAtLeast(0)
+        val (so, dv) = when {
+            giay < 3600 -> maxOf(1, giay / 60) to "phút"
+            giay < 86400 -> giay / 3600 to "giờ"
+            giay < 7 * 86400 -> giay / 86400 to "ngày"
+            giay < 30 * 86400 -> giay / (7 * 86400) to "tuần"
+            giay < 365 * 86400 -> giay / (30 * 86400) to "tháng"
+            else -> giay / (365 * 86400) to "năm"
+        }
+        return "$so $dv trước"
     }
 
     fun timKiem(q: String, maTrang: String? = null): Trang {
@@ -254,7 +276,7 @@ object NguonYoutube {
     fun thongTin(id: String): Map<String, Any?> {
         bat()
         val i = info(id)
-        return mapOf("moTa" to moTaChu(i.description?.content() ?: "", i.description?.type() == org.schabi.newpipe.extractor.stream.Description.Type.HTML), "luc" to (i.textualUploadDate ?: ""),
+        return mapOf("moTa" to moTaChu(i.description?.content() ?: "", i.description?.type() == org.schabi.newpipe.extractor.stream.Description.Type.HTML), "luc" to lucViet(i.textualUploadDate ?: ""),
             "chuong" to i.streamSegments.map { mapOf("ms" to it.startTimeSeconds * 1000L, "ten" to it.title) },
             "thich" to i.likeCount, "the" to i.tags.take(6), "id" to id, "ten" to i.name, "kenh" to (i.uploaderName ?: ""), "kenhUrl" to (i.uploaderUrl ?: ""),
             "kenhAnh" to anhNho(i.uploaderAvatars), "kenhSub" to i.uploaderSubscriberCount, "giay" to i.duration,

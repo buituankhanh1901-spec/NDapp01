@@ -79,8 +79,17 @@ class LoiPhatThat implements LoiPhatGoc {
   void tocDo(double t) => DongCo.kenh.invokeMethod('pgTocDo', {'tocDo': t});
 }
 
+/// 1.7.4.1: máy chủ video bắt "xác minh không phải robot" (chặn theo mạng/IP, mọi app bên thứ ba đều gặp).
+///  BC1 gặp lần đầu → chờ 1,5 giây thử lại 1 lần   BC2 vẫn bị → báo 'biChan', KHÔNG chuyển sang trình phát nhúng
+///  (trình phát nhúng cũng chỉ hiện trang bắt đăng nhập)   BC3 thuLai() để thử lại sau khi đổi mạng
+bool laBiChan(String l) {
+  final t = l.toLowerCase();
+  return t.contains('not a bot') || t.contains('confirm you') || t.contains('confirm that you') || t.contains('biChan'.toLowerCase());
+}
+
 class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoThoiLuong {
   final String id;
+  int _soLanBiChan = 0;
   final LoiPhatGoc loi_;
   final TaoKhungPhat taoDuPhong;
   final Duration nhip;
@@ -157,7 +166,20 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
       return;
     }
     if (r['ok'] != true) {
-      _chuyen('lấy luồng: ${r['loi']}');
+      final l = '${r['loi']}';
+      if (laBiChan(l)) {
+        if (_soLanBiChan < 1) {
+          _soLanBiChan++; // BC1
+          HopDen.ghi('TT', 'Máy chủ video bắt xác minh → thử lại sau 1,5 giây');
+          await Future<void>.delayed(const Duration(milliseconds: 1500));
+          if (!_dong) await _mo(ms);
+          return;
+        }
+        HopDen.loi('Máy chủ video bắt xác minh với mạng này: $l'); // BC2
+        _loi.add('biChan');
+        return;
+      }
+      _chuyen('lấy luồng: $l');
       return;
     }
     _tex = (r['tex'] as num?)?.toInt();
@@ -208,6 +230,16 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
     final ms = ((s['ms'] as num?) ?? 0).toInt();
     _ms = ms;
     _viTri.add(ms);
+  }
+
+  /// BC3: thử lại (vd sau khi đổi Wi-Fi / 4G).
+  Future<void> thuLai() async {
+    if (_dong || _duPhong != null) return;
+    _soLanBiChan = 0;
+    _hoi?.cancel();
+    _loi.add('');
+    HopDen.thaoTac('Thử lại phát video');
+    await _mo(_ms);
   }
 
   /// G6: lấy luồng mới ở đúng chỗ đang xem.

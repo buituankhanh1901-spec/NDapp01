@@ -33,3 +33,11 @@ Groq, Google Gemini, Mistral, OpenRouter, DeepSeek, OpenAI, Anthropic, ElevenLab
 - Bộ dịch trong máy ML Kit (`com.google.mlkit:translate`) là thư viện mã đóng của Google, đóng gói chung với NewPipe Extractor (GPL-3.0). Theo GPL-3.0 đây là điểm chưa khớp giấy phép. Tác giả chọn giữ và chấp nhận rủi ro; ai cần bản thuần mã nguồn mở có thể gỡ ML Kit (app vẫn dịch bằng Google Dịch qua mạng hoặc AI).
 
 - 1.6.14: bật R8 rút gọn mã; luật giữ ở android_native/proguard-rules.pro.
+
+
+## Mã chuyển thể từ dự án khác (1.7.4.1)
+
+- `android_native/kotlin/ChongChan.kt` và `android_native/res/raw/po_token.html`: chuyển thể từ NewPipe
+  (https://github.com/TeamNewPipe/NewPipe, thư mục app/src/main/java/org/schabi/newpipe/util/potoken và
+  app/src/main/assets/po_token.html, commit f707a68), giấy phép GPL-3.0.
+- `third_party/youtube_player_android/`: bản sao có sửa của youtube_player_android 0.1.2 (BSD-3), xem SUA_DOI.md trong thư mục đó.

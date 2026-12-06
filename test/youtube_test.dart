@@ -157,6 +157,29 @@ void main() {
   });
 
   // ---------- G: khung phát không quảng cáo ----------
+  test('BC1 BC2 BC3 máy chủ bắt xác minh: thử lại 1 lần, vẫn bị thì báo chặn, không chuyển trình phát nhúng; Thử lại chạy lại', () async {
+    final l = LoiGia();
+    final loi = <String>[];
+    var duPhong = 0;
+    l.cho.complete({'ok': false, 'loi': 'ContentNotAvailableException: Got error: "Sign in to confirm that you\'re not a bot"'});
+    final k = KhungPhatTuDong('GJLlxj_dtq8', 5000, loi: l, taoDuPhong: (id, ms) {
+      duPhong++;
+      return KhungGia.tao(id, ms);
+    }, nhip: const Duration(milliseconds: 50));
+    k.loi.listen(loi.add);
+    await Future<void>.delayed(const Duration(milliseconds: 1700));
+    expect(l.goi.where((g) => g.startsWith('mo')).length, 2); // BC1
+    expect(loi.last, 'biChan'); // BC2
+    expect(laBiChan(loi.last), isTrue);
+    expect(duPhong, 0);
+    l.cho = Completer()..complete({'ok': true, 'tex': 1});
+    await k.thuLai(); // BC3
+    await Future<void>.delayed(Duration.zero);
+    expect(l.goi.where((g) => g.startsWith('mo')).length, 3);
+    expect(loi.last, '');
+    k.dong();
+  });
+
   test('G1 lấy luồng lỗi → tự chuyển sang trình phát dự phòng đúng chỗ đang xem, ghi hộp đen', () async {
     final l = LoiGia();
     final k = KhungPhatTuDong('GJLlxj_dtq8', 42000, loi: l, taoDuPhong: KhungGia.tao, nhip: const Duration(milliseconds: 50));
