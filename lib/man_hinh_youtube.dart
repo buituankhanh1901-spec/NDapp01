@@ -38,8 +38,8 @@ class MauYt {
   static const chu = Color(0xFFE7E7EA);
   static const chuPhu = Color(0xFFA3A5AD); // 7,6:1 trên nền
   static const vach = Color(0xFF3A3B40);
-  static const nhan = Color(0xFF4F8CFF);
-  static const nhanNen = Color(0xFF2F6FE0); // nền nhãn "Đã dịch": chữ trắng 4,8:1
+  static const nhan = Color(0xFFB48CFF); // 1.7.6: tím logo
+  static const nhanNen = Color(0xFF6A3FC0); // 1.7.6 tím đậm: chữ trắng 6,8:1
 }
 
 /// Mở một video trong app. tuDich = bấm Dịch luôn (đường Chia sẻ từ app YouTube).
@@ -277,7 +277,7 @@ class _ManHinhTimState extends State<ManHinhTim> {
               label: Text(chu),
               selected: on,
               showCheckmark: false,
-              selectedColor: MauYt.chu,
+              selectedColor: MauK.tim, // 1.7.6: đang chọn = tím
               labelStyle: TextStyle(color: on ? MauYt.nen : MauYt.chu, fontWeight: on ? FontWeight.w600 : FontWeight.w500),
               onSelected: (_) => dat(bam));
           List<Widget> mot(String k, List<String> ten, int dang, void Function(int) dat2) =>
@@ -449,7 +449,7 @@ class _ManHinhTimState extends State<ManHinhTim> {
                 Badge(
                   isLabelVisible: !_loc.trong,
                   smallSize: 8,
-                  backgroundColor: const Color(0xFFFFC233),
+                  backgroundColor: MauK.tim, // 1.7.6: bộ lọc đang bật = tím
                   child: IconButton(key: const Key('nutLocTim'), tooltip: Chu.boLocTim, icon: const Icon(Icons.tune), onPressed: _moLocTim),
                 ),
               ]),
@@ -464,10 +464,10 @@ class _ManHinhTimState extends State<ManHinhTim> {
                       child: InputChip(
                         key: Key('locDang_$k'),
                         label: Text(t),
-                        labelStyle: const TextStyle(color: Color(0xFFFFC233), fontSize: 13),
-                        backgroundColor: const Color(0xFF3A2F12),
+                        labelStyle: const TextStyle(color: MauK.tim, fontSize: 13),
+                        backgroundColor: MauK.timNen,
                         side: BorderSide.none,
-                        deleteIconColor: const Color(0xFFFFC233),
+                        deleteIconColor: MauK.tim,
                         onDeleted: () {
                           HopDen.thaoTac('Bỏ lọc: $t');
                           setState(() => _loc.bo(k));

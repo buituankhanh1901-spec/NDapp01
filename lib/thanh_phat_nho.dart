@@ -73,7 +73,7 @@ class ThanhPhatNho extends StatelessWidget {
                 borderRadius: BorderRadius.circular(cd > 0 ? 0 : 14),
                 clipBehavior: Clip.antiAlias,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  LinearProgressIndicator(value: tong > 0 ? (p.ms / tong).clamp(0.0, 1.0) : 0, minHeight: 2, backgroundColor: MauYt.vach, color: const Color(0xFFE5484D)),
+                  LinearProgressIndicator(value: tong > 0 ? (p.ms / tong).clamp(0.0, 1.0) : 0, minHeight: 2, backgroundColor: MauYt.vach, color: const Color(0xFF65B53F)), // = MauK.tienDo (1.7.6)
                   InkWell(
                     onTap: _moLai,
                     child: Padding(

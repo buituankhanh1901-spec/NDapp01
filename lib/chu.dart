@@ -330,6 +330,19 @@ class Chu {
   static const boKhoiDs = 'Bỏ khỏi danh sách';
   static const tabPhuDe = 'Phụ đề';
   static const tiepTheo = 'Tiếp theo';
+  static const videoKe = 'Video tiếp theo';
+  // 1.7.6 tài khoản Google
+  static const tkChuaVao = 'Chưa đăng nhập';
+  static const tkDangNhap = 'Đăng nhập Google';
+  static const tkNenDungPhu = 'Nên dùng tài khoản Google phụ';
+  static const tiepTucDn = 'Tiếp tục';
+  static const tkBiChan = 'Google không cho đăng nhập ở đây';
+  static const tkLoi = 'Không mở được trang đăng nhập';
+  static const tkMacDinh = 'Tài khoản Google';
+  static const tkDangXuat = 'Đăng xuất';
+  static const tkKhiBiChan = 'Khi bị chặn';
+  static const tkLuonDung = 'Luôn dùng';
+  static const tkThuBangTk = 'Thử bằng tài khoản';
   static const xemTatCa = 'Xem tất cả';
   static const phuDeDangTat = 'Phụ đề đang tắt';
   static const batLai = 'Bật';

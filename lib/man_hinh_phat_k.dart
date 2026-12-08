@@ -83,10 +83,10 @@ extension _TrangXemK on _ManHinhPhatState {
     });
   }
 
-  Widget _nutK(String chu, IconData ic, VoidCallback bam, {bool vang = false, String? khoa, bool chiIcon = false}) => Padding(
+  Widget _nutK(String chu, IconData ic, VoidCallback bam, {bool bat = false, String? khoa, bool chiIcon = false}) => Padding(
         padding: const EdgeInsets.only(right: 8),
         child: Material(
-          color: vang ? MauK.vangNen : MauK.the2,
+          color: bat ? MauK.timNen : MauK.the2, // 1.7.6: đang bật = tím
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             key: khoa == null ? null : Key(khoa),
@@ -96,8 +96,8 @@ extension _TrangXemK on _ManHinhPhatState {
               height: 40,
               padding: EdgeInsets.symmetric(horizontal: chiIcon ? 10 : 13),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(ic, size: 18, color: vang ? MauK.vang : MauK.chu, semanticLabel: chiIcon ? chu : null),
-                if (!chiIcon) ...[const SizedBox(width: 6), Text(chu, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: vang ? MauK.vang : MauK.chu))],
+                Icon(ic, size: 18, color: bat ? MauK.tim : MauK.chu, semanticLabel: chiIcon ? chu : null),
+                if (!chiIcon) ...[const SizedBox(width: 6), Text(chu, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: bat ? MauK.tim : MauK.chu))],
               ]),
             ),
           ),
@@ -111,11 +111,11 @@ extension _TrangXemK on _ManHinhPhatState {
           final tv = TaiVeK.ban;
           final dang = tv.dangTai.where((m) => m.id == _pd.id).firstOrNull;
           final xong = tv.daTai.any((m) => m.id == _pd.id);
-          if (dang == null) return _nutK(xong ? Chu.kDaTaiNut : Chu.kTai, xong ? Icons.download_done : Icons.download_outlined, _moTaiK, khoa: 'nutTaiK', vang: xong);
+          if (dang == null) return _nutK(xong ? Chu.kDaTaiNut : Chu.kTai, xong ? Icons.download_done : Icons.download_outlined, _moTaiK, khoa: 'nutTaiK', bat: xong);
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Material(
-              color: MauK.vangNen,
+              color: MauK.camNen,
               borderRadius: BorderRadius.circular(18),
               child: InkWell(
                 key: const Key('nutTaiK'),
@@ -128,10 +128,10 @@ extension _TrangXemK on _ManHinhPhatState {
                     SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(key: const Key('vongTai'), value: dang.pt > 0 ? dang.pt / 100 : null, strokeWidth: 2.4, color: MauK.vang, backgroundColor: const Color(0x33FFC233))),
+                        child: CircularProgressIndicator(key: const Key('vongTai'), value: dang.pt > 0 ? dang.pt / 100 : null, strokeWidth: 2.4, color: MauK.cam, backgroundColor: const Color(0x33FFC233))),
                     const SizedBox(width: 8),
                     Text('${Chu.kDangTai} ${dang.pt}%',
-                        key: const Key('chuTai'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: MauK.vang, fontFeatures: [FontFeature.tabularFigures()])),
+                        key: const Key('chuTai'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: MauK.cam, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
                 ),
               ),
@@ -148,14 +148,14 @@ extension _TrangXemK on _ManHinhPhatState {
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
       child: Row(children: [
-        _nutK(lt ? Chu.longTieng : Chu.kTiengGoc, Icons.translate, _bamLongTiengK, vang: lt, khoa: 'nutLongTiengK'),
+        _nutK(lt ? Chu.longTieng : Chu.kTiengGoc, Icons.translate, _bamLongTiengK, bat: lt, khoa: 'nutLongTiengK'),
         // 1.7.3.2: khôi phục đủ nút bản cũ — Dịch và Âm thanh luôn có
-        _nutK(Chu.nutDich, Icons.subtitles_outlined, _bamDich, vang: _db.dangDich(_pd.id), khoa: 'nutDich'),
+        _nutK(Chu.nutDich, Icons.subtitles_outlined, _bamDich, bat: _db.dangDich(_pd.id), khoa: 'nutDich'),
         _nutK(Chu.amThanh, Icons.tune, _moAmLuong, khoa: 'nutAmLuongK'),
         _nutTaiK(),
         _nutK(Chu.kLuu, Icons.bookmark_border, () => moBangLuu(context, _video), khoa: 'nutLuuK'),
         _nutK(Chu.kChiaSe, Icons.share_outlined, () => NguonThem.chiaSe(_video), khoa: 'nutChiaSeK'),
-        if (t != null) _nutK(Chu.nutPhatNen, Icons.headphones_outlined, _bamPhatNen, vang: t.nen, khoa: 'nutPhatNen'),
+        if (t != null) _nutK(Chu.nutPhatNen, Icons.headphones_outlined, _bamPhatNen, bat: t.nen, khoa: 'nutPhatNen'),
         if (t != null) _nutK(Chu.nutThuNho, Icons.picture_in_picture_alt_outlined, _bamThuNho, khoa: 'nutThuNho'),
         if (_ds.isNotEmpty) _nutK(Chu.cacCau, Icons.format_list_bulleted, _moBangCauK, khoa: 'nutBangCau'),
         _nutK(Chu.tiepTheo, Icons.playlist_play, _moTiepTheoK, khoa: 'nutTiepTheo'),
@@ -227,7 +227,7 @@ extension _TrangXemK on _ManHinhPhatState {
           Expanded(
             child: Text.rich(
               TextSpan(children: [
-                if (dang) TextSpan(text: chuaBiet ? Chu.dangDich : '${Chu.dangDich} ${td.xong}/${td.tong}${td.duoiAi}', style: const TextStyle(color: MauK.vang)),
+                if (dang) TextSpan(text: chuaBiet ? Chu.dangDich : '${Chu.dangDich} ${td.xong}/${td.tong}${td.duoiAi}', style: const TextStyle(color: MauK.cam)),
                 if (dang && giong) const TextSpan(text: '  ·  '),
                 if (giong) TextSpan(text: '${Chu.kGiong} $daTao/$tong', style: const TextStyle(color: Color(0xFF8FB4FF))),
               ]),
@@ -242,7 +242,7 @@ extension _TrangXemK on _ManHinhPhatState {
                 key: const Key('nutDungDich'),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 32), padding: const EdgeInsets.symmetric(horizontal: 10), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: _db.dung,
-                child: const Text(Chu.dungDich, style: TextStyle(fontSize: 12.5, color: MauK.vang))),
+                child: const Text(Chu.dungDich, style: TextStyle(fontSize: 12.5, color: MauK.cam))),
         ]),
         Padding(
           padding: const EdgeInsets.only(right: 12),
@@ -315,7 +315,7 @@ extension _TrangXemK on _ManHinhPhatState {
                   GestureDetector(
                     key: const Key('moTaGoc'),
                     onTap: () => _datK(() => _moTaGoc = !_moTaGoc),
-                    child: Padding(padding: const EdgeInsets.all(4), child: Text(_moTaGoc ? Chu.kXemBanDich : Chu.kXemBanGoc, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: MauK.vang))),
+                    child: Padding(padding: const EdgeInsets.all(4), child: Text(_moTaGoc ? Chu.kXemBanDich : Chu.kXemBanGoc, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: MauK.cam))),
                   ),
               ]),
             ]),
@@ -410,7 +410,7 @@ extension _TrangXemK on _ManHinhPhatState {
       kq.add(TextSpan(
           text: s.substring(x.dau, x.dau + x.dai),
           style: TextStyle(
-              backgroundColor: dang ? MauK.vang : const Color(0xFF5C4A18),
+              backgroundColor: dang ? MauK.cam : const Color(0xFF5C3A1E),
               color: dang ? MauK.nen : Colors.white,
               fontWeight: FontWeight.w700)));
       vt = x.dau + x.dai;
@@ -437,7 +437,7 @@ extension _TrangXemK on _ManHinhPhatState {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: MauK.chu))),
           if (co)
             Text('${_khopDang + 1}/${k.length}',
-                key: const Key('soKhop'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MauK.vang, fontFeatures: [FontFeature.tabularFigures()])),
+                key: const Key('soKhop'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: MauK.cam, fontFeatures: [FontFeature.tabularFigures()])),
           IconButton(key: const Key('timLen'), tooltip: Chu.kKhopTruoc, onPressed: co ? () => _nhayKhop(_khopDang - 1, k) : null, icon: const Icon(Icons.keyboard_arrow_up, color: MauK.chu)),
           IconButton(key: const Key('timXuong'), tooltip: Chu.kKhopSau, onPressed: co ? () => _nhayKhop(_khopDang + 1, k) : null, icon: const Icon(Icons.keyboard_arrow_down, color: MauK.chu)),
           IconButton(
@@ -499,7 +499,7 @@ extension _TrangXemK on _ManHinhPhatState {
       onTap: () => _tua(i, 'chạm câu'),
       onLongPress: () => _giuCau(i),
       child: Container(
-        decoration: BoxDecoration(color: dang ? const Color(0xFF1A1A1D) : null, border: Border(left: BorderSide(color: dang ? MauK.vang : Colors.transparent, width: 3))),
+        decoration: BoxDecoration(color: dang ? const Color(0xFF1A1A1D) : null, border: Border(left: BorderSide(color: dang ? MauK.cam : Colors.transparent, width: 3))),
         padding: const EdgeInsets.fromLTRB(13, 8, 16, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(gioPhut(d.bd), style: TextStyle(fontSize: 11.5, color: dang ? MauK.phu : MauK.mo, fontFeatures: const [FontFeature.tabularFigures()])),
@@ -512,14 +512,14 @@ extension _TrangXemK on _ManHinhPhatState {
             Text(goc, key: trongBang ? null : Key('goc_$i'), style: kieuGoc),
           if (vi.isNotEmpty && !hocAn)
             () {
-              final kv = TextStyle(fontSize: 14.5, height: 1.38, color: dang ? MauK.vang : MauK.vangMo, fontWeight: dang ? FontWeight.w600 : FontWeight.w400);
+              final kv = TextStyle(fontSize: 14.5, height: 1.38, color: dang ? MauK.cam : MauK.camMo, fontWeight: dang ? FontWeight.w600 : FontWeight.w400);
               return khop != null ? Text.rich(TextSpan(style: kv, children: _toSangK(vi, i, true, khop, kv))) : Text(vi, style: kv);
             }(),
           if (hocAn)
             GestureDetector(
                 key: Key('mo_$i'),
                 onTap: () => _datK(() => _daMo.add(i)),
-                child: const Padding(padding: EdgeInsets.only(top: 2), child: Text(Chu.xemNghia, style: TextStyle(fontSize: 13, color: MauK.vang)))),
+                child: const Padding(padding: EdgeInsets.only(top: 2), child: Text(Chu.xemNghia, style: TextStyle(fontSize: 13, color: MauK.cam)))),
         ]),
       ),
     );
@@ -701,7 +701,7 @@ extension _TrangXemK on _ManHinhPhatState {
             HopDen.thaoTac('Chương ${i + 1}: ${ds[i].ten}');
             _khung.tuaToi(ds[i].ms);
           },
-          leading: Text('${i + 1}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: i == hien ? MauK.vang : MauK.phu)),
+          leading: Text('${i + 1}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: i == hien ? MauK.cam : MauK.phu)),
           title: Text(ds[i].ten, style: TextStyle(fontSize: 14.5, fontWeight: i == hien ? FontWeight.w700 : FontWeight.w400)),
           trailing: Text(gioPhut(ds[i].ms), style: const TextStyle(color: MauK.phu, fontFeatures: [FontFeature.tabularFigures()])),
         ),
@@ -839,7 +839,7 @@ extension _TrangXemK on _ManHinhPhatState {
           decoration: BoxDecoration(color: MauK.the, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF2C2D32))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(d == null ? Chu.chuaNoi : '${gioPhut(d.bd)} · ${Chu.dangNoi}',
-                style: const TextStyle(fontSize: 12.5, color: MauK.vang, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+                style: const TextStyle(fontSize: 12.5, color: MauK.cam, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
             const SizedBox(height: 8),
             Text(chuCua(_i), key: const Key('cauTo'), maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, height: 1.35, fontWeight: FontWeight.w600, color: MauK.chu)),
             if (d != null && _viCua(_i).isNotEmpty) ...[
@@ -1058,7 +1058,7 @@ class _BinhLuanKState extends State<_BinhLuanK> {
                       });
                     }
                   },
-                  child: Padding(padding: const EdgeInsets.all(6), child: Text(_vi == null ? Chu.kDichBl : Chu.kXemBanGoc, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: MauK.vang))),
+                  child: Padding(padding: const EdgeInsets.all(6), child: Text(_vi == null ? Chu.kDichBl : Chu.kXemBanGoc, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: MauK.cam))),
                 ),
             ]),
           ]),

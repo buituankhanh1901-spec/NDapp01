@@ -29,6 +29,9 @@ import 'man_hinh_video.dart' show gioPhut;
 import 'trinh_phat.dart' show KhungPhat;
 import 'thanh_phat_nho.dart';
 import 'youtube.dart';
+import 'tai_khoan.dart';
+import 'logo.dart';
+import 'the_tai_khoan.dart';
 
 class MauK {
   static const nen = Color(0xFF141416);
@@ -38,9 +41,18 @@ class MauK {
   static const chu = Color(0xFFF2F2F2);
   static const phu = Color(0xFFB8B8BE); // 9,3:1 trên nền
   static const mo = Color(0xFF9A9AA0); // 6,6:1
-  static const vang = Color(0xFFFFC233);
-  static const vangNen = Color(0xFF3A2F12);
-  static const vangMo = Color(0xFFC49A3A); // 7:1
+  // 1.7.6 BẢNG MÀU THEO LOGO VẸT — mỗi màu MỘT vai trò (sửa màu chỉ sửa ở đây):
+  //  tím (nền logo)   = thương hiệu, trạng thái ĐANG CHỌN / ĐANG BẬT (thẻ dưới, chủ đề, nút Dịch đang bật)
+  //  xanh lá (lông)   = TIẾN ĐỘ phát (thanh tua, vạch đã xem, thanh phát nhỏ)
+  //  cam (mỏ vẹt)     = GIỌNG CON VẸT: mọi thứ thuộc về dịch (nhãn "Đã dịch", đang dịch, câu dịch, sổ từ) + tải về
+  //  đỏ               = chỉ cho lỗi, xoá, tim yêu thích
+  static const tim = Color(0xFFB48CFF); // 7,1:1 trên nền
+  static const timNen = Color(0xFF3A2A5C); // nền thẻ đang chọn; chữ tím trên đó 6:1
+  static const timDam = Color(0xFF6A3FC0); // nền nút đặc, chữ trắng 6,8:1
+  static const tienDo = Color(0xFF65B53F); // 7,2:1
+  static const cam = Color(0xFFF08A3C); // 7,4:1
+  static const camNen = Color(0xFF3A2414); // chữ cam trên đó 5,8:1
+  static const camMo = Color(0xFFC77A3E); // 5,5:1
   static const doK = Color(0xFFE5484D);
 }
 
@@ -129,7 +141,13 @@ class _TrangKState extends State<TrangK> {
               height: kCaoThanhThe,
               // chữ hệ thống phóng to → thu cả nút cho vừa thanh, không tràn
               child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(ic, size: 24, color: _tab == i ? MauK.chu : MauK.phu),
+                // 1.7.6: thẻ đang chọn = viên tím (màu thương hiệu từ logo)
+                Container(
+                  width: 56,
+                  height: 30,
+                  decoration: BoxDecoration(color: _tab == i ? MauK.timNen : null, borderRadius: BorderRadius.circular(15)),
+                  child: Icon(ic, size: 24, color: _tab == i ? MauK.tim : MauK.phu),
+                ),
                 const SizedBox(height: 3),
                 Text(chu, style: TextStyle(fontSize: 11.5, color: _tab == i ? MauK.chu : MauK.phu, fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w400)),
               ])),
@@ -148,8 +166,8 @@ class _TrangKState extends State<TrangK> {
               Container(
                 width: 52,
                 height: 30,
-                decoration: BoxDecoration(color: _tab == i ? MauK.the2 : null, borderRadius: BorderRadius.circular(15)),
-                child: Icon(ic, size: 22, color: _tab == i ? MauK.chu : MauK.phu),
+                decoration: BoxDecoration(color: _tab == i ? MauK.timNen : null, borderRadius: BorderRadius.circular(15)),
+                child: Icon(ic, size: 22, color: _tab == i ? MauK.tim : MauK.phu),
               ),
               const SizedBox(height: 4),
               Text(chu, style: TextStyle(fontSize: 11.5, color: _tab == i ? MauK.chu : MauK.phu, fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w400)),
@@ -243,9 +261,9 @@ class OVideoK extends StatelessWidget {
                         top: 5,
                         child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                            decoration: BoxDecoration(color: MauK.vangNen, borderRadius: BorderRadius.circular(4)),
-                            child: const Text(Chu.daDich, style: TextStyle(color: MauK.vang, fontSize: 11.5, fontWeight: FontWeight.w700)))),
-                  if (phan > 0) Positioned(left: 0, bottom: 0, height: 3, width: rong * phan.clamp(0.0, 1.0), child: const ColoredBox(color: MauK.doK)),
+                            decoration: BoxDecoration(color: MauK.camNen, borderRadius: BorderRadius.circular(4)),
+                            child: const Text(Chu.daDich, style: TextStyle(color: MauK.cam, fontSize: 11.5, fontWeight: FontWeight.w700)))),
+                  if (phan > 0) Positioned(left: 0, bottom: 0, height: 3, width: rong * phan.clamp(0.0, 1.0), child: const ColoredBox(color: MauK.tienDo)),
                 ]),
               ),
             ),
@@ -490,6 +508,8 @@ class _TrangChuState extends State<_TrangChu> {
           right: 4,
           top: MediaQuery.paddingOf(context).top + 6,
           child: Row(children: [
+            const ClipOval(child: LogoVet(co: 32)), // 1.7.6: logo của bạn ở đầu trang
+            const SizedBox(width: 10),
             const Expanded(child: Text(Chu.tenApp, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: MauK.chu))),
             if (kHopDen) IconButton(tooltip: Chu.hopDen, icon: const Icon(Icons.bug_report_outlined, color: MauK.chu), onPressed: () => moHopDen(context)),
             IconButton(key: const Key('nutLoc'), tooltip: Chu.locVideo, icon: const Icon(Icons.tune, color: MauK.chu), onPressed: _moLoc),
@@ -508,7 +528,7 @@ class _TrangChuState extends State<_TrangChu> {
           right: 16,
           bottom: 14,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (v.kenh.isNotEmpty) Text(v.kenh.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: MauK.vang)),
+            if (v.kenh.isNotEmpty) Text(v.kenh.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: MauK.cam)),
             const SizedBox(height: 4),
             Text(v.ten, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 23, height: 1.15, fontWeight: FontWeight.w800, color: MauK.chu)),
             const SizedBox(height: 6),
@@ -569,7 +589,7 @@ class _TrangChuState extends State<_TrangChu> {
                 ? Container(
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(color: MauK.chu, borderRadius: BorderRadius.circular(18)),
+                    decoration: BoxDecoration(color: MauK.tim, borderRadius: BorderRadius.circular(18)),
                     child: Text(_chuDe[i], style: const TextStyle(color: MauK.nen, fontWeight: FontWeight.w600, fontSize: 13)))
                 : InkWell(
                     key: Key('chuDe_$i'),
@@ -617,11 +637,11 @@ class _TrangChuState extends State<_TrangChu> {
     return RefreshIndicator(
       onRefresh: _tai,
       child: ListView(key: const Key('dsTrangChuK'), padding: EdgeInsets.only(bottom: chuaCuoi()), children: [
-        if (nb != null) _hero(nb) else SizedBox(height: MediaQuery.paddingOf(context).top + (khongHero ? 56 : 64), child: Align(alignment: Alignment.bottomLeft, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 4, 4), child: Row(children: [const Expanded(child: Text(Chu.tenApp, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))), IconButton(key: const Key('nutLoc'), tooltip: Chu.locVideo, icon: const Icon(Icons.tune), onPressed: _moLoc), IconButton(key: const Key('timK'), icon: const Icon(Icons.search), onPressed: _moTim)])))),
+        if (nb != null) _hero(nb) else SizedBox(height: MediaQuery.paddingOf(context).top + (khongHero ? 56 : 64), child: Align(alignment: Alignment.bottomLeft, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 4, 4), child: Row(children: [const ClipOval(child: LogoVet(co: 32)), const SizedBox(width: 10), const Expanded(child: Text(Chu.tenApp, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))), IconButton(key: const Key('nutLoc'), tooltip: Chu.locVideo, icon: const Icon(Icons.tune), onPressed: _moLoc), IconButton(key: const Key('timK'), icon: const Icon(Icons.search), onPressed: _moTim)])))),
         if (nb == null && khongHero) SizedBox(height: 40, child: _hangChuDe()), // CM4: màn thấp vẫn có chủ đề
         if (_dangTai && nb == null && hang.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5))),
         if (_dangTai && (nb != null || hang.isNotEmpty))
-          const LinearProgressIndicator(key: Key('dangLamMoi'), minHeight: 2, color: MauK.vang, backgroundColor: Colors.transparent),
+          const LinearProgressIndicator(key: Key('dangLamMoi'), minHeight: 2, color: MauK.cam, backgroundColor: Colors.transparent),
         if (!_dangTai && _loi.isNotEmpty && (nb != null || hang.isNotEmpty))
           Padding(
             key: const Key('chuaLamMoi'),
@@ -768,9 +788,9 @@ class _TrangClipState extends State<_TrangClip> {
                 trackHeight: _keoMs == null ? 2.5 : 4,
                 thumbShape: RoundSliderThumbShape(enabledThumbRadius: _keoMs == null ? 5 : 8),
                 overlayShape: SliderComponentShape.noOverlay,
-                activeTrackColor: MauK.doK,
+                activeTrackColor: MauK.tienDo,
                 inactiveTrackColor: Colors.white24,
-                thumbColor: MauK.doK),
+                thumbColor: MauK.tienDo),
             child: SizedBox(
               height: 32,
               child: Slider(
@@ -1011,11 +1031,27 @@ class _TrangKenhState extends State<_TrangKenh> {
   List<KenhYt> _kenh = [];
   List<VideoYt>? _ds;
   Map<String, int> _moi = {}; // url kênh → số video mới (1.6.12 M2)
+  int _soKenhTk = TaiKhoan.ban.soKenh;
 
   @override
   void initState() {
     super.initState();
     _tai();
+    TaiKhoan.ban.addListener(_doiTk);
+  }
+
+  @override
+  void dispose() {
+    TaiKhoan.ban.removeListener(_doiTk);
+    super.dispose();
+  }
+
+  /// 1.7.6: vừa lấy xong kênh từ tài khoản → tải lại danh sách kênh
+  void _doiTk() {
+    if (TaiKhoan.ban.soKenh != _soKenhTk) {
+      _soKenhTk = TaiKhoan.ban.soKenh;
+      _tai();
+    }
   }
 
   Future<void> _tai() async {
@@ -1105,6 +1141,7 @@ class _TrangKenhState extends State<_TrangKenh> {
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
           child: Row(children: [
             const Expanded(child: Text(Chu.kKenh, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+            const _NhanTkKenh(), // 1.7.6: Luôn dùng → số kênh lấy từ tài khoản
             if (_kenh.isNotEmpty) TextButton(key: const Key('quanLyKenh'), onPressed: _quanLy, child: const Text(Chu.kQuanLy, style: TextStyle(color: MauK.phu))),
           ]),
         ),
@@ -1123,6 +1160,28 @@ class _TrangKenhState extends State<_TrangKenh> {
       ]),
     );
   }
+}
+
+/// 1.7.6: nhãn nhỏ cạnh chữ "Kênh": chữ cái tài khoản + số kênh lấy từ tài khoản (chỉ ở chế độ Luôn dùng).
+class _NhanTkKenh extends StatelessWidget {
+  const _NhanTkKenh();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: TaiKhoan.ban,
+      builder: (context, _) {
+        final tk = TaiKhoan.ban;
+        if (!tk.daDangNhap || tk.cheDo != CheDoTk.luonDung || tk.soKenh == 0) return const SizedBox.shrink();
+        return Container(
+          key: const Key('nhanTkKenh'),
+          padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+          decoration: BoxDecoration(color: MauK.the2, borderRadius: BorderRadius.circular(16)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(radius: 12, backgroundColor: const Color(0xFF3B5BA9), child: Text(tk.chuDau, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
+            const SizedBox(width: 8),
+            Text('${tk.soKenh}', style: const TextStyle(fontSize: 13, color: MauK.chu)),
+          ]),
+        );
+      });
 }
 
 class _DongK extends StatelessWidget {
@@ -1214,6 +1273,7 @@ class _TrangToiState extends State<_TrangToi> {
             onRefresh: _tai,
             child: ListView(key: const Key('dsCuaToi'), padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: chuaCuoi()), children: [
               const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: Text(Chu.kCuaToi, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              const TheTaiKhoan(), // 1.7.6
               HangK(
                   key: const Key('hangLichSu'),
                   ten: Chu.kLichSu,
@@ -1235,7 +1295,7 @@ class _TrangToiState extends State<_TrangToi> {
                   key: Key('dangTai_${m.ma}'),
                   leading: const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
                   title: Text(m.ten.isEmpty ? m.id : m.ten, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: LinearProgressIndicator(value: m.pt / 100, color: MauK.vang, backgroundColor: MauK.the2),
+                  subtitle: LinearProgressIndicator(value: m.pt / 100, color: MauK.cam, backgroundColor: MauK.the2),
                   trailing: IconButton(tooltip: Chu.kHuyTai, icon: const Icon(Icons.close), onPressed: () => tv.huy(m.ma)),
                 ),
               if (tv.daTai.isEmpty && tv.dangTai.isEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text(Chu.kChuaTai, style: TextStyle(color: MauK.phu, fontSize: 13.5))),
@@ -1386,7 +1446,7 @@ class _TrangDaDichKState extends State<TrangDaDichK> {
                       Expanded(
                           child: Text('${Chu.tuDonThuHai} · ${bd.length} video · ${(bd.fold<int>(0, (a, f) => a + f.byte) / 1048576).toStringAsFixed(1).replaceAll('.', ',')} MB',
                               style: const TextStyle(fontSize: 13, color: MauK.phu))),
-                      const Icon(Icons.bookmark, size: 16, color: MauK.vang),
+                      const Icon(Icons.bookmark, size: 16, color: MauK.cam),
                       const SizedBox(width: 4),
                       const Text('= ${Chu.giu}', style: TextStyle(fontSize: 13, color: MauK.phu)),
                     ]),
@@ -1405,7 +1465,7 @@ class _TrangDaDichKState extends State<TrangDaDichK> {
                           IconButton(
                             key: Key('giu_${f.id}'),
                             tooltip: giu ? Chu.boGiuLai : Chu.giuLai,
-                            icon: Icon(giu ? Icons.bookmark : Icons.bookmark_border, color: giu ? MauK.vang : MauK.phu),
+                            icon: Icon(giu ? Icons.bookmark : Icons.bookmark_border, color: giu ? MauK.cam : MauK.phu),
                             onPressed: () => _doiGiu(f.id),
                           ),
                         ]);

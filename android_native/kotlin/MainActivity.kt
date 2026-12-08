@@ -23,6 +23,9 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         ChongChan.app = applicationContext   // 1.7.4.1: WebView ẩn chạy BotGuard cần Context
+        // 1.7.6 tài khoản: luồng nền đọc cookie đã nhớ (CookieManager chỉ đọc trên luồng chính, xem lamMoiBanh)
+        TaiKhoanYt.layBanh = { banhNho }
+        nhipBanh.run()
         NhatKy.datBatCrash()   // 1.6.14 Q1: ghi hộp đen rồi để Android đóng app như thường (không đứng hình)
         NhatKy.raLogcat = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0   // Q4
         kenh = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dich_song_ngu/dong_co")
@@ -130,7 +133,15 @@ class MainActivity : FlutterActivity() {
                     // 1.7.3.9 "Chuẩn bị trước": khởi động thư viện video trong lúc màn chờ; tải sẵn thông tin video kế tiếp (nằm trong bộ nhớ đệm 30 phút)
                     // 1.7.3.10: thời gian từ lúc bấm biểu tượng (tiến trình bắt đầu) tới bây giờ, để hộp đen biết máy mở chậm ở đâu
                     "tgMoApp" -> r.success(if (Build.VERSION.SDK_INT >= 24) (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()).toInt() else 0)
-                    "tatNhatKy" -> { NhatKy.tat(); r.success(true) }   // bản phát hành: tắt hẳn hộp đen phía lõi
+                    "tatNhatKy" -> { NhatKy.tat(); r.success(true) }
+                    // 1.7.6 đăng nhập Google
+                    "tkDangNhap" -> DangNhapGoogle.mo(this) { kq -> lamMoiBanh(); r.success(kq) }
+                    "tkTrangThai" -> { lamMoiBanh(); r.success(TaiKhoanYt.coDangNhap(banhNho)) }
+                    "tkThongTin" -> { lamMoiBanh(); chayNen(r) { DangNhapGoogle.layThongTin() } }
+                    "tkKenh" -> { lamMoiBanh(); chayNen(r) { DangNhapGoogle.layKenh() } }
+                    "tkDangXuat" -> { DangNhapGoogle.dangXuat(); TaiKhoanYt.luon = false; TaiKhoanYt.thu = false; lamMoiBanh(); r.success(true) }
+                    "tkCheDo" -> { TaiKhoanYt.luon = call.argument<Boolean>("luon") == true; lamMoiBanh(); r.success(true) }
+                    "tkThu" -> { TaiKhoanYt.thu = call.argument<Boolean>("bat") == true; lamMoiBanh(); r.success(true) }   // bản phát hành: tắt hẳn hộp đen phía lõi
                     "ytKhoiDong" -> chayNen(r) { NguonYoutube.khoiDong(); true }
                     "ytChuanBi" -> chayNen(r) { NguonYoutube.chuanBi(call.argument("id") ?: ""); true }
                     "ytThongTin" -> chayNenLoi(r, ten = "ytThongTin", viec = { NguonYoutube.thongTin(call.argument("id") ?: "") })
@@ -416,6 +427,14 @@ class MainActivity : FlutterActivity() {
     private fun aiTu(c: MethodCall) = AiDich.CauHinh(c.argument("aiLoai") ?: "openai", c.argument("aiUrl") ?: "", c.argument("aiKhoa") ?: "", c.argument("aiModel") ?: "")
 
     /** Chạy việc mạng ở luồng phụ, trả kết quả về luồng chính. */
+    // 1.7.6: cookie tài khoản nhớ sẵn cho luồng nền (TK5: không ghi ra hộp đen)
+    @Volatile private var banhNho: String? = null
+    private fun lamMoiBanh() { banhNho = DangNhapGoogle.banh() }
+    // Google đổi cookie định kỳ → đọc lại mỗi 5 phút trên luồng chính
+    private val nhipBanh = object : Runnable {
+        override fun run() { lamMoiBanh(); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this, 300_000) }
+    }
+
     private fun chayNen(r: MethodChannel.Result, viec: () -> Any?) {
         Thread {
             val kq = try { viec() } catch (e: Throwable) { NhatKy.loi("Việc nền", e); null }

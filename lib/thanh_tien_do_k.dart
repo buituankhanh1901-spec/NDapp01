@@ -8,7 +8,7 @@ import 'trang_k.dart' show MauK;
 class ThanhTienDoK extends StatelessWidget {
   final double? giaTri; // null = chưa biết tổng
   final Color mau;
-  const ThanhTienDoK({super.key, required this.giaTri, this.mau = MauK.vang});
+  const ThanhTienDoK({super.key, required this.giaTri, this.mau = MauK.cam});
   @override
   Widget build(BuildContext context) => LinearProgressIndicator(
         value: giaTri?.clamp(0.0, 1.0),
@@ -25,7 +25,7 @@ class DongTienDoK extends StatelessWidget {
   final double? giaTri;
   final Color mau;
   final Widget? nut;
-  const DongTienDoK({super.key, required this.nhan, required this.so, required this.giaTri, this.mau = MauK.vang, this.nut});
+  const DongTienDoK({super.key, required this.nhan, required this.so, required this.giaTri, this.mau = MauK.cam, this.nut});
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),

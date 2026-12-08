@@ -55,6 +55,18 @@ object NguonYoutube {
     /** Tải trang cho NewPipe bằng HttpURLConnection (không thêm thư viện). */
     class TaiTrang : Downloader() {
         override fun execute(r: Request): Response {
+            // 1.7.6 tài khoản: gửi kèm cookie khi được phép (TaiKhoanYt TK1–TK3); bị từ chối → gửi lại không cookie (TK4)
+            val tk = TaiKhoanYt.dauThem(r.url())
+            if (tk.isEmpty()) return goi(r, emptyMap())
+            val kq = goi(r, tk)
+            if (kq.responseCode() in setOf(400, 401, 403)) {
+                NhatKy.tt("Tài khoản: máy chủ từ chối (${kq.responseCode()}) → gửi lại không tài khoản")
+                return goi(r, emptyMap())
+            }
+            return kq
+        }
+
+        private fun goi(r: Request, them: Map<String, String>): Response {
             val t0 = System.currentTimeMillis()
             val c = URL(r.url()).openConnection() as HttpURLConnection
             try {
@@ -62,6 +74,7 @@ object NguonYoutube {
                 c.requestMethod = r.httpMethod()
                 c.setRequestProperty("User-Agent", UA)
                 r.headers().forEach { (k, ds) -> c.setRequestProperty(k, ds.joinToString(", ")) }
+                them.forEach { (k, v) -> c.setRequestProperty(k, v) }   // TK5: không ghi giá trị này ra đâu cả
                 val gui = LocTim.sua(r.url(), r.dataToSend())   // 1.7.3.8: bộ lọc tìm → thay "params" của lượt tìm đầu
                 gui?.let { b -> c.doOutput = true; c.outputStream.use { it.write(b) } }
                 val ma = c.responseCode

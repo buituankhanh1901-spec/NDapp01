@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dich_song_ngu/logo.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dich_song_ngu/dong_co.dart';
 import 'package:dich_song_ngu/man_hinh_phat.dart';
@@ -61,6 +62,8 @@ void main() {
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       PhienPhat.ban.dong();
       await t.pumpWidget(const MaterialApp(debugShowCheckedModeBanner: false, home: ManHinhYoutube()));
+      await t.pumpAndSettle();
+      await t.runAsync(() => precacheImage(const AssetImage(kLogo), t.element(find.byType(ManHinhYoutube)))); // 1.7.6: logo đầu trang
       await t.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('co_${ten}_chu.png'));
       for (final (i, tab) in [(2, 'kenh'), (3, 'toi')]) {

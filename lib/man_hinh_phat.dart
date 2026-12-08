@@ -225,7 +225,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         'Mở trình phát ${_pd.id} từ ${gioPhut(widget.batDauMs)}, ${_ds.length} câu');
     _nghe.add(_khung.viTriMs.listen(_doiViTri));
     _nghe.add(_khung.loi.listen((l) {
-      if (l.isNotEmpty) HopDen.loi('Trình phát lỗi: $l');
+      if (l.isNotEmpty && l != 'thuTk') HopDen.loi('Trình phát lỗi: $l');
       if (mounted) setState(() => _loi = l);
     }));
     _napCaiDat();
@@ -281,6 +281,33 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
       _ghiLichSu();
     }
   }
+
+  // ---------- 1.7.6: nút Video tiếp theo (theo mẫu người dùng gửi) ----------
+  /// Video kế: hàng chờ trước, không có thì video liên quan đầu tiên (giống lúc tự phát tiếp).
+  VideoYt? get _videoKe => _pp.hangCho.isNotEmpty ? _pp.hangCho.first : AnK.loc(_lq).where((x) => x.id != _pd.id).firstOrNull;
+
+  void _bamKe() {
+    final v = _videoKe;
+    if (v == null) return;
+    HopDen.thaoTac('Bấm Video tiếp theo: ${v.id}');
+    if (_pp.hangCho.isNotEmpty && _pp.hangCho.first.id == v.id) _pp.hangCho.removeAt(0);
+    moVideoYt(context, v, goc: widget.goc, dich: widget.dich);
+  }
+
+  /// Vòng tròn tối mờ, bấm được 52px; chưa có video kế thì ẩn hẳn (không để nút chết).
+  Widget _nutKe({double co = 52}) => _videoKe == null
+      ? SizedBox(width: co, height: co)
+      : Material(
+          color: Colors.black.withValues(alpha: 0.55),
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: const Key('nutVideoKe'),
+            customBorder: const CircleBorder(),
+            onTap: _bamKe,
+            child: Tooltip(
+                message: Chu.videoKe,
+                child: SizedBox(width: co, height: co, child: Icon(Icons.skip_next_rounded, color: Colors.white, size: co * 0.55))),
+          ));
 
   /// M10: mở từ menu ⋮ với Phát nền / Cửa sổ nhỏ → bật khi trình phát đã chạy.
   void _apCheDo() {
@@ -929,7 +956,16 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
 
 
 
-  Widget _baoLoi() => Container(
+  Widget _baoLoi() => _loi == 'thuTk'
+      ? Padding(
+          key: const ValueKey('thuTk'),
+          padding: const EdgeInsets.fromLTRB(KichThuoc.le, 10, KichThuoc.le, 4),
+          child: Row(children: [
+            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 10),
+            Text(Chu.tkThuBangTk, style: TextStyle(color: _toi ? Colors.white : null)),
+          ]))
+      : Container(
         key: const ValueKey('loiPhat'),
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(KichThuoc.le, 10, KichThuoc.le, 4),
@@ -986,9 +1022,9 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
           trackHeight: cao,
           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
           overlayShape: SliderComponentShape.noOverlay,
-          activeTrackColor: MauK.doK,
+          activeTrackColor: MauK.tienDo,
           inactiveTrackColor: Colors.white30,
-          thumbColor: MauK.doK,
+          thumbColor: MauK.tienDo,
           showValueIndicator: ShowValueIndicator.onDrag,
           valueIndicatorColor: const Color(0xEE1F2024),
           valueIndicatorTextStyle: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
@@ -1649,15 +1685,25 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
             child: IgnorePointer(
                 child:
                     ColoredBox(color: Colors.black.withValues(alpha: 0.25)))),
-        IconButton(
-          key: const Key('nutChay'),
-          iconSize: 48,
-          tooltip: t.dangChay ? Chu.tamDung : Chu.tiepTuc,
-          color: Colors.white,
-          icon:
-              Icon(t.dangChay ? Icons.pause_rounded : Icons.play_arrow_rounded),
-          onPressed: _doiChay,
-        ),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(width: 52),
+          const SizedBox(width: 28),
+          Material(
+            color: Colors.white.withValues(alpha: 0.92),
+            shape: const CircleBorder(),
+            child: IconButton(
+              key: const Key('nutChay'),
+              iconSize: 40,
+              padding: const EdgeInsets.all(12),
+              tooltip: t.dangChay ? Chu.tamDung : Chu.tiepTuc,
+              color: const Color(0xFF141416),
+              icon: Icon(t.dangChay ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              onPressed: _doiChay,
+            ),
+          ),
+          const SizedBox(width: 28),
+          _nutKe(),
+        ]),
         Positioned(
           right: 0,
           bottom: 8,
@@ -1753,6 +1799,8 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
             icon: Icon(
                 t.dangChay ? Icons.pause_rounded : Icons.play_arrow_rounded),
             onPressed: _doiChay),
+      if (goc && _videoKe != null)
+        IconButton(key: const Key('nutVideoKeNgang'), tooltip: Chu.videoKe, color: Colors.white, icon: const Icon(Icons.skip_next_rounded), onPressed: _bamKe),
       Text('${gioPhut(_ms)} / ${gioPhut(_tongMs)}',
           style: const TextStyle(color: MauRap.chu, fontSize: 13)),
       const Spacer(),

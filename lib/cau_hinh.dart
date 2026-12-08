@@ -9,7 +9,7 @@ const bool kHopDen = bool.fromEnvironment('HOP_DEN', defaultValue: true);
 const int kNhatKyToiDa = 400;
 
 class Mau {
-  static const nhan = Color(0xFF4F8CFF);
+  static const nhan = Color(0xFFB48CFF); // 1.7.6: tím logo (= MauK.tim)
   static const dich = Color(0xFFFFC233);
   static const loi = Color(0xFFE5484D);
   static const loiChuSang = Color(0xFFC62A30); // chữ báo lỗi trên nền sáng (cùng sắc đỏ, tối hơn để đọc rõ: 5,3:1)
@@ -26,10 +26,10 @@ class Mau {
   static const nenNutDung = loiChuSang;
 
   /// 1.6.5: nền nút đang bật (Dịch đã có bản dịch, Phát nền đang bật): chữ/icon trắng 4,8:1.
-  static const nenNutBat = Color(0xFF2F6FE0);
+  static const nenNutBat = Color(0xFF6A3FC0); // 1.7.6: tím đậm, chữ trắng 6,8:1
 
   /// Icon nhấn trên nền đen (xem ngang).
-  static const nhanSang = Color(0xFF8FB4FF);
+  static const nhanSang = Color(0xFFC4A3FF); // 1.7.6: tím sáng
 }
 
 /// Màu kiểu rạp phim (B) của trình phát.

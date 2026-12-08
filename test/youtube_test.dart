@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dich_song_ngu/tai_khoan.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dich_song_ngu/dong_co.dart';
 import 'package:dich_song_ngu/khung_phat_goc.dart';
@@ -178,6 +179,33 @@ void main() {
     expect(l.goi.where((g) => g.startsWith('mo')).length, 3);
     expect(loi.last, '');
     k.dong();
+  });
+
+  test('BC4 đã đăng nhập (Khi bị chặn): bị chặn → thử bằng tài khoản 1 lần, vẫn bị → trình phát chính thức', () async {
+    final thu = <bool>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(DongCo.kenh, (c) async {
+      if (c.method == 'tkThu') thu.add((c.arguments as Map)['bat'] == true);
+      return true;
+    });
+    TaiKhoan.ban.daDangNhap = true;
+    TaiKhoan.ban.cheDo = CheDoTk.khiBiChan;
+    final l = LoiGia();
+    final loi = <String>[];
+    var duPhong = 0;
+    l.cho.complete({'ok': false, 'loi': 'Sign in to confirm you\'re not a bot'});
+    final k = KhungPhatTuDong('GJLlxj_dtq8', 5000, loi: l, taoDuPhong: (id, ms) {
+      duPhong++;
+      return KhungGia.tao(id, ms);
+    }, nhip: const Duration(milliseconds: 50));
+    k.loi.listen(loi.add);
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    expect(l.goi.where((g) => g.startsWith('mo')).length, 3); // lần đầu + thử lại + thử bằng tài khoản
+    expect(thu, [true, false]); // bật gửi tài khoản đúng một lần rồi tắt
+    expect(loi, contains('thuTk'));
+    expect(duPhong, 1);
+    expect(loi.last, '');
+    k.dong();
+    TaiKhoan.ban.daDangNhap = false;
   });
 
   test('G1 lấy luồng lỗi → tự chuyển sang trình phát dự phòng đúng chỗ đang xem, ghi hộp đen', () async {

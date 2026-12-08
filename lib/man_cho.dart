@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'dong_co.dart';
 import 'hop_den.dart';
 import 'logo.dart';
+import 'tai_khoan.dart';
 
 const _nen = Color(0xFF141416), _chu = Color(0xFFF2F2F2), _vang = Color(0xFFFFC233), _mo = Color(0xFF8E8E96), _ray = Color(0xFF2A2A2E);
 const kPhienBan = '1.7.3';
@@ -51,6 +52,7 @@ class _ManChoKState extends State<ManChoK> with TickerProviderStateMixin {
       HopDen.loi('Khởi động thư viện video: $e');
       return false;
     });
+    TaiKhoan.ban.nap(); // 1.7.6: kiểm phiên đăng nhập Google (chạy nền)
     // MC6
     WidgetsBinding.instance.addPostFrameCallback((_) {
       DongCo.kenh.invokeMethod<int>('tgMoApp').then((ms) {

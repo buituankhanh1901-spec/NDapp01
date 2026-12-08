@@ -288,7 +288,7 @@ class _NutLuuState extends State<NutLuu> {
     final toi = Theme.of(context).brightness == Brightness.dark;
     // tối: nền #26272C, xanh #4F8CFF 4,6:1 · sáng: nền #EEEFF2, chữ #141416, xanh đậm #2058C8
     final nen = toi ? MauYt.o : const Color(0xFFEEEFF2);
-    final mau = _co ? (toi ? MauYt.nhan : const Color(0xFF2058C8)) : (toi ? MauYt.chu : MauYt.nen);
+    final mau = _co ? (toi ? MauYt.nhan : const Color(0xFF6A3FC0)) : (toi ? MauYt.chu : MauYt.nen);
     return IconButton(
         key: const Key('nutLuu'),
         tooltip: Chu.luu,

@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'dong_co.dart';
 import 'hop_den.dart';
+import 'tai_khoan.dart';
 import 'khung_phat_youtube.dart';
 import 'trinh_phat.dart';
 
@@ -90,6 +91,7 @@ bool laBiChan(String l) {
 class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoThoiLuong {
   final String id;
   int _soLanBiChan = 0;
+  bool _daThuTk = false; // 1.7.6 BC4
   final LoiPhatGoc loi_;
   final TaoKhungPhat taoDuPhong;
   final Duration nhip;
@@ -175,6 +177,31 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
           if (!_dong) await _mo(ms);
           return;
         }
+        // 1.7.6 BC4: đã đăng nhập Google (chế độ "Khi bị chặn") → thử lại một lần bằng tài khoản,
+        // vẫn bị chặn → trình phát chính thức (WebView dùng chung cookie nên đã đăng nhập sẵn)
+        final tk = TaiKhoan.ban;
+        if (tk.daDangNhap && !_daThuTk) {
+          _daThuTk = true;
+          _loi.add('thuTk');
+          if (tk.cheDo == CheDoTk.khiBiChan) {
+            HopDen.ghi('TT', 'Bị chặn → thử lại bằng tài khoản');
+            await tk.thuBangTk(true);
+            try {
+              await _mo(ms);
+            } finally {
+              await tk.thuBangTk(false);
+            }
+            return;
+          }
+          HopDen.ghi('TT', 'Bị chặn dù đã gửi tài khoản → trình phát chính thức (đã đăng nhập)');
+          _chuyen('bị chặn, dùng trình phát chính thức có tài khoản');
+          return;
+        }
+        if (tk.daDangNhap) {
+          HopDen.ghi('TT', 'Tài khoản vẫn bị chặn → trình phát chính thức (đã đăng nhập)');
+          _chuyen('bị chặn, dùng trình phát chính thức có tài khoản');
+          return;
+        }
         HopDen.loi('Máy chủ video bắt xác minh với mạng này: $l'); // BC2
         _loi.add('biChan');
         return;
@@ -183,6 +210,7 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
       return;
     }
     _tex = (r['tex'] as num?)?.toInt();
+    if (_daThuTk) _loi.add(''); // 1.7.6: thử bằng tài khoản thành công → bỏ chữ "Thử bằng tài khoản"
     _docDoNet(r, laKetQuaMo: true);
     HopDen.ghi('TT', 'Trình phát không quảng cáo mở sau ${DateTime.now().difference(t0).inMilliseconds}ms');
     loi_.amLuong(_am);
@@ -236,6 +264,7 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
   Future<void> thuLai() async {
     if (_dong || _duPhong != null) return;
     _soLanBiChan = 0;
+    _daThuTk = false;
     _hoi?.cancel();
     _loi.add('');
     HopDen.thaoTac('Thử lại phát video');
@@ -267,6 +296,7 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
     if (k is BaoHet) _nghe.add((k as BaoHet).ketThuc.listen((_) => _ketThuc.add(null)));
     _chay = true;
     _doi.value++;
+    _loi.add(''); // 1.7.6: xoá trạng thái cũ (thuTk / biChan) khi đã sang trình phát chính thức
   }
 
   @override
