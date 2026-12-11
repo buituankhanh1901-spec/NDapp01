@@ -139,10 +139,18 @@ class MainActivity : FlutterActivity() {
                         val ai = call.argument<String>("aiKhoa")?.takeIf { it.isNotBlank() }?.let {
                             AiDich.CauHinh(call.argument<String>("aiLoai") ?: "openai", call.argument<String>("aiUrl") ?: "", it, call.argument<String>("aiModel") ?: "") }
                         NgheLive.batDau(this, NgheLive.CauHinh(call.argument<String>("hls") ?: "", call.argument<String>("goc") ?: "en", call.argument<String>("dich") ?: "vi",
-                            call.argument<String>("pd_khoaGroq") ?: "", ai, call.argument<String>("pd_skill") ?: "", call.argument<String>("pd_tuDien") ?: ""))
+                            call.argument<String>("pd_khoaGroq") ?: "", ai, call.argument<String>("pd_skill") ?: "", call.argument<String>("pd_tuDien") ?: "",
+                            khoaGemini = call.argument<String>("khoaGemini") ?: "", nguon = call.argument<String>("nguonNghe") ?: "",
+                            quayVe = call.argument<Boolean>("quayVe") ?: true, vosk = call.argument<String>("vosk") ?: "",
+                            thuMucVosk = MoHinh.thuMucVosk(this, call.argument<String>("vosk") ?: "_").absolutePath))
                         r.success(NgheLive.trangThai)
                     }
                     "liveDung" -> { NgheLive.dung(); r.success(true) }
+                    // 1.7.8 nguồn nghe dự phòng
+                    "liveNguon" -> { NgheLive.doiNguon(call.argument<String>("nguonNghe") ?: "", call.argument<Boolean>("quayVe") ?: true); r.success(true) }
+                    "liveTaiGoi" -> { val v = call.argument<String>("vosk") ?: ""; MoHinh.taiChiVosk(this, v) { NgheLive.nguonSanSang(this, "may") }; r.success(true) }
+                    "liveGoiTt" -> r.success(mapOf("dangTai" to MoHinh.dangTai, "phanTram" to MoHinh.phanTram, "loi" to MoHinh.loi,
+                        "daCo" to MoHinh.daCoVosk(this, call.argument<String>("vosk") ?: "_")))
                     "liveTrangThai" -> {
                         val tt = TrinhPhatGoc.trangThai()
                         val gio = (tt["gio"] as? Long)?.takeIf { it > 0 } ?: (System.currentTimeMillis() - HlsLive.DO_TRE_MS)

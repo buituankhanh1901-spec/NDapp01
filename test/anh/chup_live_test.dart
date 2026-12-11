@@ -35,6 +35,11 @@ void main() {
     'khoa': {'tt': 'khoa', 'tre': 30000, 'gio': 1, 'chay': true},
     'dem': {'tt': 'nghe', 'tre': 9000, 'gio': 1, 'chay': false},
     'het': {'tt': 'het', 'hetLive': true, 'tre': 30000, 'gio': 1},
+    // 1.7.8
+    'gemini': {'tt': 'nghe', 'tre': 30000, 'gio': 1, 'chay': true, 'cau': cau, 'nguon': 'gemini'},
+    'may': {'tt': 'nghe', 'tre': 30000, 'gio': 1, 'chay': true, 'cau': {...cau, 'dich': 'chúng ta sẽ hạ cánh xuống mặt trăng trước cuối năm nay', 'goc': 'we will land on the moon before the end of this year'}, 'nguon': 'may'},
+    'tai': {'tt': 'tai', 'tre': 30000, 'gio': 1, 'chay': true},
+    'to': {'tt': 'nghe', 'tre': 30000, 'gio': 1, 'chay': true, 'cau': cau, 'nguon': 'gemini', 'nguonTt': {'groq': 'het', 'gemini': 'ok', 'may': 'tai'}},
   };
   for (final (ten, co) in [('nho320', const Size(320, 640)), ('vua360', const Size(360, 780)), ('to412', const Size(412, 915))]) {
     for (final e in trangThai.entries) {
@@ -45,6 +50,14 @@ void main() {
         await t.pumpWidget(const MaterialApp(debugShowCheckedModeBanner: false, home: ManHinhLive(video: v)));
         for (var i = 0; i < 4; i++) {
           await t.pump(const Duration(milliseconds: 300));
+        }
+        if (e.key == 'to') {
+          await t.ensureVisible(find.byKey(const Key('nutNguonLive')));
+          await t.pump(const Duration(milliseconds: 100));
+          await t.tap(find.byKey(const Key('nutNguonLive')));
+          for (var i = 0; i < 4; i++) {
+            await t.pump(const Duration(milliseconds: 250));
+          }
         }
         expect(t.takeException(), isNull, reason: 'tràn khung ở $ten');
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('live_${ten}_${e.key}.png'));

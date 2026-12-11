@@ -10,6 +10,10 @@
 //  LI5 rời màn → dừng nghe, dừng đọc, đóng trình phát
 //  LI6 Lồng tiếng bật → mỗi câu mới đọc tiếng Việt, tiếng gốc nhỏ lại 30%; tắt → trả tiếng gốc 100%
 //  LI7 lỗi kênh native → không văng, ghi hộp đen
+// 1.7.8 NGUỒN NGHE DỰ PHÒNG (lib/nguon_nghe.dart):
+//  LI8 nhãn nguồn đang nghe có chữ + màu ở góc dưới video (cách A đã chốt)
+//  LI9 chuyển nguồn → thẻ "Đã chuyển sang …" + "Đổi" (chỉ khi nguồn đó bật chuông); quay về nguồn số 1 → "Đã quay về …"
+//  LI10 còn mỗi nghe trên máy mà chưa có gói → thẻ "Cần tải gói nghe … · NN MB" + "Tải" → thanh tải nhỏ màu cam
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +25,9 @@ import 'dong_co.dart';
 import 'hop_den.dart';
 import 'man_hinh_ai.dart';
 import 'man_hinh_youtube.dart' show moVideoYt;
+import 'kho_khoa.dart';
+import 'nguon_nghe.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'trang_k.dart' show MauK;
 import 'youtube.dart';
 
@@ -46,6 +53,11 @@ class _ManHinhLiveState extends State<ManHinhLive> {
   int _dem = 0; // LI1
   String _goc = 'auto';
   int _bdDaDoc = -1;
+  CauHinhNguon _nguon = CauHinhNguon(CauHinhNguon.docChuoi(null));
+  int _skDaXem = -1; // LI9: số sự kiện chuyển nguồn đã hiện
+  ({String id, bool quayVe})? _baoNguon;
+  Timer? _anBao;
+  Map? _goi2; // LI10: tiến độ tải gói nghe
 
   Future<T?> _goi<T>(String m, [Map<String, Object?>? a]) async {
     try {
@@ -80,16 +92,29 @@ class _ManHinhLiveState extends State<ManHinhLive> {
     _nhip = Timer.periodic(const Duration(milliseconds: 400), (_) => _hoi());
   }
 
+  /// "Tiếng Anh" → "tiếng Anh" (giữa câu).
+  String get _tenNho => _ngonNguMay.ten.replaceFirst('Tiếng', 'tiếng');
+
+  /// Gói nghe trên máy theo tiếng gốc (Tự nhận → tiếng Anh).
+  NgonNgu get _ngonNguMay => kNgonNguGoc.firstWhere((n) => n.ma == (_goc == 'auto' ? 'en' : _goc), orElse: () => kNgonNguGoc.first);
+
   Future<void> _batNghe() async {
     final ai = await CaiDatAi.doc();
     final pd = await CaiDatPhienDich.doc();
+    _nguon = await CauHinhNguon.doc();
+    final khoaGemini = await KhoKhoa.doc(await SharedPreferences.getInstance(), 'aiKhoa_gemini');
     final tt = await _goi<String>('liveBat', {
       'hls': _hls,
       'goc': _goc,
       'dich': widget.dich,
       ...ai.thamSo(),
       ...await pd.thamSo(),
+      'khoaGemini': khoaGemini,
+      'nguonNghe': _nguon.chuoi,
+      'quayVe': _nguon.quayVe,
+      'vosk': _ngonNguMay.vosk,
     });
+    _skDaXem = -1;
     HopDen.ghi('TT', 'Live: phần nghe → $tt (tiếng gốc $_goc)');
   }
 
@@ -109,7 +134,55 @@ class _ManHinhLiveState extends State<ManHinhLive> {
       _bdDaDoc = bd;
       _goi('liveDoc', {'cau': c['dich']});
     }
+    // LI9: sự kiện chuyển nguồn mới
+    final sk = (m['suKien'] as List?)?.whereType<Map>().toList() ?? const [];
+    if (_skDaXem < 0) {
+      _skDaXem = sk.isEmpty ? 0 : (sk.last['so'] as num).toInt(); // lần đầu: nguồn ban đầu không cần báo
+    } else {
+      for (final e in sk.where((e) => (e['so'] as num).toInt() > _skDaXem)) {
+        _skDaXem = (e['so'] as num).toInt();
+        HopDen.ghi('TT', 'Live: chuyển nguồn nghe → ${e['id']}${e['quayVe'] == true ? ' (quay về)' : ''}');
+        if (e['bao'] == true) _hienBaoNguon(e['id'] as String, e['quayVe'] == true);
+      }
+    }
+    // LI10: đang tải gói nghe
+    if (_goi2?['dangTai'] == true) {
+      final g = await _goi<Map>('liveGoiTt', {'vosk': _ngonNguMay.vosk});
+      if (mounted && g != null) _goi2 = g['dangTai'] == true ? g : null; // xong hoặc lỗi → ẩn thanh tải (lỗi thì thẻ Cần tải hiện lại)
+      if (g?['loi'] is String && (g!['loi'] as String).isNotEmpty) HopDen.loi('Live: tải gói nghe ${g['loi']}');
+    }
     setState(() => _tt = m);
+  }
+
+  void _hienBaoNguon(String id, bool quayVe) {
+    _anBao?.cancel();
+    setState(() => _baoNguon = (id: id, quayVe: quayVe));
+    _anBao = Timer(const Duration(seconds: 5), () => mounted ? setState(() => _baoNguon = null) : null);
+  }
+
+  Future<void> _moNguon() async {
+    HopDen.thaoTac('Live: mở Nguồn nghe');
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: MauK.the,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => ToNguonNghe(
+        cauHinh: _nguon,
+        trangThai: (_tt['nguonTt'] as Map?) ?? const {},
+        doi: (c) async {
+          await c.luu();
+          HopDen.thaoTac('Live: nguồn nghe ${c.chuoi}${c.quayVe ? '' : ' (không tự quay về)'}');
+          await _goi('liveNguon', {'nguonNghe': c.chuoi, 'quayVe': c.quayVe});
+        },
+      ),
+    );
+  }
+
+  Future<void> _taiGoi() async {
+    HopDen.thaoTac('Live: tải gói nghe ${_ngonNguMay.ma}');
+    setState(() => _goi2 = {'dangTai': true, 'phanTram': 0});
+    await _goi('liveTaiGoi', {'vosk': _ngonNguMay.vosk});
   }
 
   void _batDem(int giay) {
@@ -190,6 +263,7 @@ class _ManHinhLiveState extends State<ManHinhLive> {
   void dispose() {
     _nhip?.cancel();
     _demNguoc?.cancel();
+    _anBao?.cancel();
     _goi('liveDung'); // LI5
     _goi('liveNgungDoc');
     _goi('pgDong');
@@ -213,7 +287,8 @@ class _ManHinhLiveState extends State<ManHinhLive> {
     }
     return Scaffold(
       backgroundColor: MauK.nen,
-      body: SafeArea(
+      body: Stack(children: [
+        SafeArea(
         bottom: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           video,
@@ -230,8 +305,67 @@ class _ManHinhLiveState extends State<ManHinhLive> {
           ),
         ]),
       ),
+        Positioned(left: 12, right: 12, bottom: MediaQuery.paddingOf(context).bottom + 18, child: _theDay()),
+      ]),
     );
   }
+
+  /// Thẻ ở đáy màn: tải gói nghe (LI10) > cần tải (LI10) > đã chuyển nguồn (LI9).
+  Widget _theDay() {
+    final g = _goi2;
+    if (g != null && g['dangTai'] == true) {
+      final pt = ((g['phanTram'] as num?) ?? 0).toInt().clamp(0, 100);
+      return _the(
+        key: const Key('theTaiGoi'),
+        bieu: Icons.download_rounded,
+        mau: MauK.cam,
+        nen: MauK.camNen,
+        chu: '${Chu.nguonGoiNghe} ${_tenNho}',
+        phai: Text('$pt%', style: const TextStyle(fontSize: 13, color: MauK.phu, fontFeatures: [FontFeature.tabularFigures()])),
+        duoi: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: pt / 100, minHeight: 3, color: MauK.cam, backgroundColor: MauK.the2)),
+      );
+    }
+    if (_tt['tt'] == 'tai') {
+      return _the(
+        key: const Key('theCanTai'),
+        bieu: Icons.smartphone_rounded,
+        mau: MauK.cam,
+        nen: MauK.camNen,
+        chu: '${Chu.nguonCanTai} ${_tenNho} · ${_ngonNguMay.mb}\u00A0MB',
+        phai: TextButton(key: const Key('nutTaiGoi'), onPressed: _taiGoi, child: const Text(Chu.nguonTai, style: TextStyle(color: MauK.tim, fontWeight: FontWeight.w600))),
+      );
+    }
+    final b = _baoNguon;
+    if (b == null) return const SizedBox.shrink();
+    final v = veNguon(b.id);
+    return _the(
+      key: Key('baoNguon_${b.id}'),
+      bieu: v.ic,
+      mau: v.chu,
+      nen: v.nen,
+      chu: '${b.quayVe ? Chu.nguonDaQuayVe : Chu.nguonDaChuyen} ${v.ten}',
+      phai: b.quayVe ? null : TextButton(key: const Key('nutDoiNguon'), onPressed: _moNguon, child: const Text(Chu.nguonDoi, style: TextStyle(color: MauK.tim, fontWeight: FontWeight.w600))),
+    );
+  }
+
+  Widget _the({required Key key, required IconData bieu, required Color mau, required Color nen, required String chu, Widget? phai, Widget? duoi}) => Material(
+        key: key,
+        color: const Color(0xFF2B2C32),
+        elevation: 6,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Container(width: 36, height: 36, decoration: BoxDecoration(color: nen, shape: BoxShape.circle), child: Icon(bieu, size: 20, color: mau)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(chu, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: MauK.chu, height: 1.3))),
+              if (phai != null) phai,
+            ]),
+            if (duoi != null) Padding(padding: const EdgeInsets.fromLTRB(0, 10, 4, 0), child: duoi),
+          ]),
+        ),
+      );
 
   Widget _khungVideo() {
     final chu = _khop && !_het;
@@ -249,6 +383,7 @@ class _ManHinhLiveState extends State<ManHinhLive> {
                     : const Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))),
           ),
           if (_toan && _dich) Positioned(left: 24, right: 24, bottom: 24, child: _phuDeTrenHinh()),
+          if (_dich && !_het && _tt['nguon'] is String) Positioned(left: 10, bottom: 12, child: NhanNguon(_tt['nguon'] as String)), // LI8
           if (_dem > 0) _vongDem(),
           if (_het) _ketThuc(),
           if (_hienNut && _dem <= 0 && !_het)
@@ -495,6 +630,7 @@ class _ManHinhLiveState extends State<ManHinhLive> {
             HopDen.thaoTac('Live: phụ đề ${_dich ? 'tắt' : 'bật'}');
             setState(() => _dich = !_dich);
           }),
+          _nut(_tt['nguon'] is String ? veNguon(_tt['nguon'] as String).ic : Icons.mic_none_rounded, Chu.nguonNghe, false, 'nutNguonLive', _moNguon),
           _nut(Icons.record_voice_over_outlined, Chu.longTieng, _long, 'nutLongLive', _doiLong),
           _nut(Icons.translate_rounded, _goc == 'auto' ? Chu.kTiengGoc : (kNgonNguGoc.where((n) => n.ma == _goc).firstOrNull?.ten ?? _goc), false, 'nutTiengGocLive', _chonTieng),
         ]),

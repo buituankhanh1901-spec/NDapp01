@@ -416,6 +416,23 @@ class Chu {
   static const khongPhatDuoc = 'Không phát được';
   static const toanManHinh = 'Toàn màn hình';
   static const daTheoDoi = 'Đã theo dõi';
+  // 1.7.8 nguồn nghe dự phòng
+  static const nguonNghe = 'Nguồn nghe';
+  static const nguonGroq = 'Groq';
+  static const nguonGemini = 'Gemini';
+  static const nguonMay = 'Trên máy';
+  static const nguonSanSang = 'Sẵn sàng';
+  static const nguonHetLuot = 'Hết lượt hôm nay';
+  static const nguonThieuKhoa = 'Thiếu khoá';
+  static const nguonChuaTai = 'Chưa tải gói nghe';
+  static const nguonQuayVe = 'Tự quay về nguồn số 1 khi có lượt lại';
+  static const nguonBaoKhiChuyen = 'Báo khi chuyển tới';
+  static const nguonDaChuyen = 'Đã chuyển sang';
+  static const nguonDaQuayVe = 'Đã quay về';
+  static const nguonDoi = 'Đổi';
+  static const nguonCanTai = 'Cần tải gói nghe';
+  static const nguonTai = 'Tải';
+  static const nguonGoiNghe = 'Gói nghe';
   static const theRong = 'Kênh chưa có nội dung ở mục này';
   static const video = 'video';
   static const xemCaDanhSach = 'Xem toàn bộ danh sách phát';

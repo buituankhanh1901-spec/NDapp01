@@ -13,6 +13,10 @@ package com.dichsongngu.dich_song_ngu
 //  NL3 buổi live kết thúc (#EXT-X-ENDLIST) → trangThai "het"
 //  NL4 tắt màn live → dung() dừng cả hai luồng, xoá tệp tạm
 //  NL5 không ghi khoá, đường dẫn có mã vào hộp đen (chỉ ghi số đoạn, số giây, số ký tự)
+// 1.7.8 NGUỒN NGHE DỰ PHÒNG (NguonNghe.kt): groq → gemini → may theo thứ tự người dùng xếp.
+//  NL6 429 liên tiếp 3 lần → coi là hết lượt (một lần 429 lẻ = quá nhanh, chỉ chờ)
+//  NL7 Gemini nghe: gửi WAV inline, xin chép nguyên văn có dấu câu
+//  NL8 nghe trên máy: Vosk nạp một lần; chưa có gói → "tai", giao diện hỏi tải
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -37,13 +41,24 @@ object NgheLive {
     @Volatile var giayDaNghe = 0.0; private set
     private var tts: TextToSpeech? = null
 
-    data class CauHinh(val hls: String, val goc: String, val dich: String, val khoaGroq: String, val ai: AiDich.CauHinh?, val skill: String, val tuDien: String)
+    data class CauHinh(val hls: String, val goc: String, val dich: String, val khoaGroq: String, val ai: AiDich.CauHinh?, val skill: String, val tuDien: String,
+                       val khoaGemini: String = "", val nguon: String = "", val quayVe: Boolean = true, val vosk: String = "", val thuMucVosk: String = "")
 
-    fun batDau(ctx: Context, ch: CauHinh) {
+    @Volatile var chuoi = NguonNghe.Chuoi(NguonNghe.MAC_DINH); private set
+    private var cauHinh: CauHinh? = null
+
+    fun batDau(ctx: Context, ch: CauHinh, giuChuoi: Boolean = false) {
         dung()
         kho.xoa()
         cho.clear(); giayDaNghe = 0.0
-        if (ch.khoaGroq.isBlank()) { trangThai = "khoa"; NhatKy.tt("Live: thiếu khoá Groq"); return }   // NL1
+        cauHinh = ch
+        if (!giuChuoi) chuoi = NguonNghe.Chuoi(NguonNghe.doc(ch.nguon), ch.quayVe).also { c ->
+            if (ch.khoaGroq.isBlank()) c.danhDau("groq", "thieu", 0)
+            if (ch.khoaGemini.isBlank()) c.danhDau("gemini", "thieu", 0)
+            if (ch.vosk.isBlank() || !File(ch.thuMucVosk, ".xong").exists()) c.danhDau("may", "tai", 0)
+        }
+        NhatKy.tt("Live: nguồn nghe ${NguonNghe.viet(chuoi.ds)} → dùng ${chuoi.dang() ?: "không có"}")
+        if (chuoi.dang() == null) { trangThai = trangThaiHetNguon(); NhatKy.tt("Live: không có nguồn nghe dùng được"); return }   // NL1
         chay = true; trangThai = "nghe"
         val tam = File(ctx.cacheDir, "live").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         luongTai = Thread({ vongTai(ch, tam) }, "live-tai").apply { start() }
@@ -59,7 +74,30 @@ object NgheLive {
         NhatKy.tt("Live: dừng (đã nghe ${"%.0f".format(giayDaNghe)} giây, ${kho.tong} câu)")
     }
 
-    fun moi(): Map<String, Any?> = mapOf("tt" to trangThai, "soCau" to kho.tong, "giay" to giayDaNghe)
+    fun moi(): Map<String, Any?> = mapOf("tt" to trangThai, "soCau" to kho.tong, "giay" to giayDaNghe,
+        "nguon" to chuoi.dang(), "nguonTt" to chuoi.bangTrangThai(),
+        "suKien" to chuoi.suKien.map { mapOf("so" to it.so, "id" to it.id, "quayVe" to it.quayVe, "bao" to it.bao) })
+
+    /** Hết nguồn: còn mỗi nghe trên máy chưa tải gói → "tai", còn lại → "khoa". */
+    private fun trangThaiHetNguon() = if (chuoi.ds.any { it.bat && chuoi.trangThai(it.id) == "tai" }) "tai" else "khoa"
+
+    /** Người dùng đổi thứ tự / bật tắt / chuông giữa chừng (NN6). */
+    fun doiNguon(nguon: String, quayVe: Boolean) {
+        chuoi.doiCauHinh(NguonNghe.doc(nguon), quayVe, System.currentTimeMillis())
+        NhatKy.tt("Live: đổi nguồn nghe ${nguon} → dùng ${chuoi.dang() ?: "không có"}")
+        if (chay && chuoi.dang() == null) trangThai = trangThaiHetNguon()
+        else if (chay) trangThai = "nghe"
+    }
+
+    /** Đã tải xong gói nghe trên máy (hoặc nhập khoá) → nguồn sẵn sàng lại. Live đang dừng vì hết nguồn thì chạy lại. */
+    fun nguonSanSang(ctx: Context, id: String) {
+        chuoi.sanSang(id, System.currentTimeMillis())
+        NhatKy.tt("Live: nguồn $id sẵn sàng → dùng ${chuoi.dang()}")
+        val ch = cauHinh ?: return
+        if (!chay && chuoi.dang() != null && trangThai in setOf("tai", "khoa")) {
+            batDau(ctx, ch, giuChuoi = true)
+        }
+    }
 
     /** Câu tại giờ thật gioMs (null = không có câu). */
     fun cauLuc(gioMs: Long): Map<String, Any>? = kho.tim(gioMs)?.map()
@@ -111,7 +149,7 @@ object NgheLive {
                         dongHo.them(n)
                         cat.them(khuc, n)?.let { doan ->
                             val kt = dongHo.bayGio()
-                            cho.offer(Triple(doan, kt - doan.size * 1000L / HlsLive.TAN_SO, kt))
+                            cho.offer(Triple(doan, kt - doan.size * 1000L / HlsLive.TAN_SO, kt)); while (cho.size > 60) cho.pollFirst()
                         }
                         i += n
                     }
@@ -176,28 +214,52 @@ object NgheLive {
             goiAi = ch.ai?.let { ai -> { nd: String -> AiDich.goiTho(ai, PhienDich.dienSkill(ch.skill, ch.goc, ch.dich, "", ""), nd, arrayOf(""), intArrayOf(0)) } },
             duPhong = { t -> BoDich.dichOnline(t, cauTruoc, ch.goc, ch.dich)?.also { cauTruoc = t } })
         var goiY = ""; var bdGiu = -1L; var daTraLai = false
+        val so429 = HashMap<String, Int>()
+        var vosk: Any? = null                                                                      // org.vosk.Model, nạp khi cần (NL8)
         try {
             while (chay) {
-                if (cho.isEmpty() || !hanMuc.duocGui(System.currentTimeMillis())) {
+                chuoi.nhip(System.currentTimeMillis())                                              // NN5
+                val nguon = chuoi.dang()
+                if (nguon == null) { trangThai = trangThaiHetNguon(); Thread.sleep(500); continue }
+                if (trangThai != "nghe" && trangThai != "het") trangThai = "nghe"
+                val canHanMuc = nguon != "may"
+                if (cho.isEmpty() || (canHanMuc && !hanMuc.duocGui(System.currentTimeMillis()))) {
                     if (td.nenXa() && cho.isEmpty()) td.xuLy("", het = true)?.let { h -> kho.them(HlsLive.Cau(if (bdGiu > 0) bdGiu else System.currentTimeMillis(), System.currentTimeMillis(), h.goc, h.dich)); bdGiu = -1 }
                     Thread.sleep(150); continue
                 }
                 val ds = ArrayList<Triple<ShortArray, Long, Long>>(); cho.drainTo(ds)               // gộp các đoạn chờ (giữ hạn mức)
                 val pcm = ShortArray(ds.sumOf { it.first.size }).also { var o = 0; ds.forEach { d -> System.arraycopy(d.first, 0, it, o, d.first.size); o += d.first.size } }
                 val bd = ds.first().second; val kt = ds.last().third
-                hanMuc.dung(System.currentTimeMillis())
+                if (canHanMuc) hanMuc.dung(System.currentTimeMillis())
                 val t0 = System.currentTimeMillis()
                 val loi = arrayOf(""); val maLoi = intArrayOf(0)
-                val van = NgheWhisper.nghe(ch.khoaGroq, ch.goc.takeIf { it != "auto" } ?: "", goiY, pcm, loi, model = MODEL, maLoi = maLoi)
-                if (van == null) {                                                                  // NL2
-                    if (maLoi[0] == 429) hanMuc.phat(System.currentTimeMillis())
-                    if (maLoi[0] == 401) { trangThai = "khoa"; NhatKy.loi("Live: khoá Groq bị từ chối"); return }
+                val lang = ch.goc.takeIf { it != "auto" } ?: ""
+                val van: String? = when (nguon) {
+                    "groq" -> NgheWhisper.nghe(ch.khoaGroq, lang, goiY, pcm, loi, model = MODEL, maLoi = maLoi)
+                    "gemini" -> GeminiNghe.nghe(ch.khoaGemini, lang, pcm, loi, maLoi)
+                    else -> {
+                        if (vosk == null) vosk = try { org.vosk.Model(ch.thuMucVosk) } catch (e: Throwable) { NhatKy.loi("Live: nạp gói nghe", e); null }
+                        (vosk as? org.vosk.Model)?.let { ngheTrenMay(it, pcm, ch.goc) } ?: run { chuoi.danhDau("may", "tai", System.currentTimeMillis()); null }
+                    }
+                }
+                if (van == null) {                                                                  // NL2, NL6
+                    val ma = maLoi[0]
+                    if (ma == 429) {
+                        hanMuc.phat(System.currentTimeMillis())
+                        so429[nguon] = (so429[nguon] ?: 0) + 1
+                    }
+                    val ttMoi = if (ma == 429 && (so429[nguon] ?: 0) < 3) null else NguonNghe.theoMaLoi(ma)
+                    if (ttMoi != null) {
+                        so429.remove(nguon)
+                        val ke = chuoi.danhDau(nguon, ttMoi, System.currentTimeMillis())
+                        NhatKy.tt("Live: nguồn $nguon → $ttMoi, chuyển sang ${ke ?: "không còn nguồn"}")
+                    }
                     if (!daTraLai) { daTraLai = true; ds.reversed().forEach { cho.offerFirst(it) } } else daTraLai = false
-                    NhatKy.loi("Live Whisper lỗi ${maLoi[0]}: ${loi[0].take(80)}")
+                    if (nguon != "may") NhatKy.loi("Live nghe ($nguon) lỗi $ma: ${loi[0].take(80)}")
                     continue
                 }
-                daTraLai = false
-                NhatKy.tt("Live Whisper ${"%.1f".format(pcm.size / 16000f)}s → ${van.length} ký tự, ${System.currentTimeMillis() - t0}ms")
+                so429.remove(nguon); daTraLai = false
+                NhatKy.tt("Live nghe ($nguon) ${"%.1f".format(pcm.size / 16000f)}s → ${van.length} ký tự, ${System.currentTimeMillis() - t0}ms")
                 if (van.isBlank() || NgheWhisper.laCauBia(van)) continue
                 goiY = "$goiY $van".takeLast(300)
                 if (bdGiu < 0) bdGiu = bd
@@ -207,5 +269,41 @@ object NgheLive {
             }
         } catch (_: InterruptedException) {
         } catch (e: Throwable) { NhatKy.loi("Live dịch", e); trangThai = "loi" }
+        finally { try { (vosk as? org.vosk.Model)?.close() } catch (_: Throwable) {} }
+    }
+
+    /** NL8: Vosk nghe một đoạn tiếng → chữ (không dấu câu, chữ thường). */
+    private fun ngheTrenMay(model: org.vosk.Model, pcm: ShortArray, goc: String): String = try {
+        org.vosk.Recognizer(model, HlsLive.TAN_SO.toFloat()).use { r ->
+            r.acceptWaveForm(pcm, pcm.size)
+            val t = org.json.JSONObject(r.finalResult).optString("text").trim()
+            if (goc == "zh" || goc == "ja") t.replace(" ", "") else t
+        }
+    } catch (e: Throwable) { NhatKy.loi("Live nghe trên máy", e); "" }
+}
+
+/** NL7: Gemini chép lời từ âm thanh (gói miễn phí riêng của Gemini). */
+object GeminiNghe {
+    const val MODEL = "gemini-flash-latest"
+    fun nghe(khoa: String, lang: String, pcm: ShortArray, loi: Array<String>, maLoi: IntArray): String? {
+        if (khoa.isBlank()) { maLoi[0] = 401; loi[0] = "Chưa có khoá Gemini"; return null }
+        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 15_000; c.readTimeout = 30_000; c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-goog-api-key", khoa)
+            val loiDan = "Chép lại nguyên văn lời nói trong đoạn âm thanh${if (lang.isNotEmpty()) " (ngôn ngữ: $lang)" else ""}, đúng ngôn ngữ gốc, có dấu câu. " +
+                "Chỉ trả về văn bản đã chép, không dịch, không giải thích. Không có lời nói thì trả về chuỗi rỗng."
+            val than = org.json.JSONObject().put("contents", org.json.JSONArray().put(org.json.JSONObject().put("parts", org.json.JSONArray()
+                .put(org.json.JSONObject().put("text", loiDan))
+                .put(org.json.JSONObject().put("inline_data", org.json.JSONObject().put("mime_type", "audio/wav")
+                    .put("data", android.util.Base64.encodeToString(NgheWhisper.wav(pcm), android.util.Base64.NO_WRAP)))))))
+                .put("generationConfig", org.json.JSONObject().put("temperature", 0).put("thinkingConfig", org.json.JSONObject().put("thinkingBudget", 0)))
+            c.outputStream.use { it.write(than.toString().toByteArray()) }
+            val ma = c.responseCode
+            val s = (if (ma in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            if (ma !in 200..299) { maLoi[0] = ma; loi[0] = AiDich.moTaLoi(ma, s); return null }
+            val parts = org.json.JSONObject(s).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            (0 until (parts?.length() ?: 0)).joinToString("") { parts!!.optJSONObject(it)?.optString("text") ?: "" }.trim()
+        } catch (e: Throwable) { loi[0] = "Không kết nối được: ${e.javaClass.simpleName}"; null } finally { c.disconnect() }
     }
 }

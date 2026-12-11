@@ -116,6 +116,8 @@ void main() {
 
   testWidgets('LI6 Lồng tiếng: đọc câu mới, tiếng gốc 30%; tắt → 100% và ngừng đọc', (t) async {
     await mo(t);
+    await t.ensureVisible(find.byKey(const Key('nutLongLive')));
+    await t.pump(const Duration(milliseconds: 100));
     await t.tap(find.byKey(const Key('nutLongLive')));
     await t.pump(const Duration(milliseconds: 450));
     expect(goi.any((c) => c.method == 'pgAmLuong' && (c.arguments as Map)['phanTram'] == 30), true);
@@ -151,6 +153,111 @@ void main() {
     await mo(t);
     expect(find.text('Không phát được'), findsOneWidget);
     expect(goi.any((c) => c.method == 'liveBat'), false);
+    await dong(t);
+  });
+
+  // ---------- 1.7.8 nguồn nghe dự phòng ----------
+  testWidgets('LI8 nhãn nguồn có chữ ở góc dưới video; gửi thứ tự nguồn + khoá Gemini + gói nghe cho lõi', (t) async {
+    tt = {...tt, 'nguon': 'groq', 'nguonTt': {'groq': 'ok', 'gemini': 'ok', 'may': 'tai'}, 'suKien': [{'so': 1, 'id': 'groq', 'quayVe': false, 'bao': false}]};
+    await mo(t);
+    expect(find.byKey(const Key('nhanNguon_groq')), findsOneWidget);
+    expect(find.text('Groq'), findsOneWidget);
+    final bat = goi.firstWhere((c) => c.method == 'liveBat').arguments as Map;
+    expect(bat['nguonNghe'], 'groq:1:0,gemini:1:1,may:1:1');
+    expect(bat['quayVe'], true);
+    expect(bat['vosk'], 'vosk-model-small-en-us-0.15');
+    expect(bat.containsKey('khoaGemini'), true);
+    expect(find.byKey(const Key('baoNguon_groq')), findsNothing); // nguồn ban đầu không báo
+    await dong(t);
+  });
+
+  testWidgets('LI9 chuyển sang Gemini (bật chuông) → thẻ "Đã chuyển sang Gemini" + Đổi; quay về Groq → "Đã quay về Groq"', (t) async {
+    tt = {...tt, 'nguon': 'groq', 'suKien': [{'so': 1, 'id': 'groq', 'quayVe': false, 'bao': false}]};
+    await mo(t);
+    tt = {...tt, 'nguon': 'gemini', 'suKien': [{'so': 1, 'id': 'groq', 'quayVe': false, 'bao': false}, {'so': 2, 'id': 'gemini', 'quayVe': false, 'bao': true}]};
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Đã chuyển sang Gemini'), findsOneWidget);
+    expect(find.byKey(const Key('nutDoiNguon')), findsOneWidget);
+    expect(find.byKey(const Key('nhanNguon_gemini')), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    expect(find.text('Đã chuyển sang Gemini'), findsNothing); // tự ẩn
+    tt = {...tt, 'nguon': 'groq', 'suKien': [{'so': 2, 'id': 'gemini', 'quayVe': false, 'bao': true}, {'so': 3, 'id': 'groq', 'quayVe': true, 'bao': true}]};
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Đã quay về Groq'), findsOneWidget);
+    expect(find.byKey(const Key('nutDoiNguon')), findsNothing);
+    await dong(t);
+  });
+
+  testWidgets('LI9 nguồn tắt chuông → chuyển lặng lẽ, chỉ đổi nhãn', (t) async {
+    tt = {...tt, 'nguon': 'groq', 'suKien': [{'so': 1, 'id': 'groq', 'quayVe': false, 'bao': false}]};
+    await mo(t);
+    tt = {...tt, 'nguon': 'gemini', 'suKien': [{'so': 2, 'id': 'gemini', 'quayVe': false, 'bao': false}]};
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('Đã chuyển sang'), findsNothing);
+    expect(find.byKey(const Key('nhanNguon_gemini')), findsOneWidget);
+    await dong(t);
+  });
+
+  testWidgets('LI10 chưa có gói nghe → Cần tải … · 41 MB → Tải → thanh tải; xong → ẩn', (t) async {
+    tt = {...tt, 'tt': 'tai', 'nguon': null, 'cau': null};
+    var pt = 0;
+    var dangTai = true;
+    final cu = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    cu.setMockMethodCallHandler(DongCo.kenh, (c) async {
+      goi.add(c);
+      switch (c.method) {
+        case 'pgMo':
+          return {'ok': true, 'live': true, 'hls': 'h', 'tex': null};
+        case 'liveTrangThai':
+          return tt;
+        case 'liveGoiTt':
+          pt += 40;
+          return {'dangTai': dangTai, 'phanTram': pt, 'loi': ''};
+        default:
+          return true;
+      }
+    });
+    await mo(t);
+    expect(find.text('Cần tải gói nghe tiếng Anh · 41\u00A0MB'), findsOneWidget);
+    await t.tap(find.byKey(const Key('nutTaiGoi')));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('theTaiGoi')), findsOneWidget);
+    expect(goi.any((c) => c.method == 'liveTaiGoi' && (c.arguments as Map)['vosk'] == 'vosk-model-small-en-us-0.15'), true);
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining(RegExp(r'^(40|80)%$')), findsOneWidget);
+    dangTai = false;
+    tt = {...tt, 'tt': 'nghe', 'nguon': 'may'};
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('theTaiGoi')), findsNothing);
+    expect(find.byKey(const Key('nhanNguon_may')), findsOneWidget);
+    expect(find.text('Trên máy'), findsOneWidget);
+    await dong(t);
+  });
+
+  testWidgets('Tờ Nguồn nghe: tắt chuông Gemini, tắt nghe trên máy → lưu và báo lõi', (t) async {
+    tt = {...tt, 'nguon': 'groq', 'nguonTt': {'groq': 'het', 'gemini': 'ok', 'may': 'tai'}};
+    await mo(t);
+    await t.ensureVisible(find.byKey(const Key('nutNguonLive')));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const Key('nutNguonLive')));
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Hết lượt hôm nay'), findsOneWidget);
+    expect(find.text('Chưa tải gói nghe'), findsOneWidget);
+    await t.tap(find.byKey(const Key('chuongNguon_gemini')));
+    await t.pump(const Duration(milliseconds: 200));
+    await t.tap(find.byKey(const Key('batNguon_may')));
+    await t.pump(const Duration(milliseconds: 300));
+    final cuoi = goi.lastWhere((c) => c.method == 'liveNguon').arguments as Map;
+    expect(cuoi['nguonNghe'], 'groq:1:0,gemini:1:0,may:0:1');
+    final p = await SharedPreferences.getInstance();
+    expect(p.getString('liveNguon'), 'groq:1:0,gemini:1:0,may:0:1');
     await dong(t);
   });
 }

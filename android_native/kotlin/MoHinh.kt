@@ -74,6 +74,18 @@ object MoHinh {
         }.start()
     }
 
+    /** 1.7.8: chỉ tải gói nghe Vosk (live nghe trên máy không cần bộ dịch ML Kit). */
+    fun taiChiVosk(ctx: Context, vosk: String, xong: () -> Unit) {
+        if (dangTai) return
+        dangTai = true; phanTram = 0; loi = ""
+        val app = ctx.applicationContext
+        Thread {
+            try { if (!daCoVosk(app, vosk)) taiVosk(app, vosk); phanTram = 100; xong() }
+            catch (e: Throwable) { loi = "Tải lỗi: ${e.message ?: e.javaClass.simpleName}"; NhatKy.loi("Tải gói nghe", e) }
+            finally { dangTai = false }
+        }.start()
+    }
+
     private fun taiVosk(ctx: Context, ten: String) {
         NhatKy.tt("Tải Vosk $ten")
         val zip = File(ctx.filesDir, "$ten.zip.dang_tai")
