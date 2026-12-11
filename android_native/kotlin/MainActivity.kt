@@ -134,6 +134,24 @@ class MainActivity : FlutterActivity() {
                     // 1.7.3.10: thời gian từ lúc bấm biểu tượng (tiến trình bắt đầu) tới bây giờ, để hộp đen biết máy mở chậm ở đâu
                     "tgMoApp" -> r.success(if (Build.VERSION.SDK_INT >= 24) (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()).toInt() else 0)
                     "tatNhatKy" -> { NhatKy.tat(); r.success(true) }
+                    // 1.7.7 xem live: nghe + dịch trước, khớp câu theo giờ thật đang chiếu
+                    "liveBat" -> {
+                        val ai = call.argument<String>("aiKhoa")?.takeIf { it.isNotBlank() }?.let {
+                            AiDich.CauHinh(call.argument<String>("aiLoai") ?: "openai", call.argument<String>("aiUrl") ?: "", it, call.argument<String>("aiModel") ?: "") }
+                        NgheLive.batDau(this, NgheLive.CauHinh(call.argument<String>("hls") ?: "", call.argument<String>("goc") ?: "en", call.argument<String>("dich") ?: "vi",
+                            call.argument<String>("pd_khoaGroq") ?: "", ai, call.argument<String>("pd_skill") ?: "", call.argument<String>("pd_tuDien") ?: ""))
+                        r.success(NgheLive.trangThai)
+                    }
+                    "liveDung" -> { NgheLive.dung(); r.success(true) }
+                    "liveTrangThai" -> {
+                        val tt = TrinhPhatGoc.trangThai()
+                        val gio = (tt["gio"] as? Long)?.takeIf { it > 0 } ?: (System.currentTimeMillis() - HlsLive.DO_TRE_MS)
+                        r.success(NgheLive.moi() + mapOf("tre" to tt["tre"], "gio" to gio, "hetLive" to tt["hetLive"], "chay" to tt["chay"], "dem" to tt["dem"], "cau" to NgheLive.cauLuc(gio), "cauMoi" to NgheLive.cauMoi()))
+                    }
+                    "liveTrucTiep" -> { TrinhPhatGoc.veTrucTiep(); r.success(true) }
+                    "liveKhop" -> { TrinhPhatGoc.khopPhuDe(); r.success(true) }
+                    "liveDoc" -> { NgheLive.doc(this, call.argument<String>("cau") ?: ""); r.success(true) }
+                    "liveNgungDoc" -> { NgheLive.ngungDoc(); r.success(true) }
                     // 1.7.6 đăng nhập Google
                     "tkDangNhap" -> DangNhapGoogle.mo(this) { kq -> lamMoiBanh(); r.success(kq) }
                     "tkTrangThai" -> { lamMoiBanh(); r.success(TaiKhoanYt.coDangNhap(banhNho)) }

@@ -20,9 +20,10 @@ class VideoYt {
   final int xem, giay;
   final bool ngan; // 1.6.6.1: Shorts
   final String kenhUrl; // 1.7.3.1: để Clip lấy thẻ Shorts của kênh (không lưu lại)
-  const VideoYt({required this.id, this.ten = '', this.kenh = '', this.luc = '', this.anh = '', this.xem = 0, this.giay = 0, this.ngan = false, this.kenhUrl = ''});
+  final bool live; // 1.7.7: đang phát trực tiếp (không lưu lại)
+  const VideoYt({required this.id, this.ten = '', this.kenh = '', this.luc = '', this.anh = '', this.xem = 0, this.giay = 0, this.ngan = false, this.kenhUrl = '', this.live = false});
 
-  VideoYt doi({String? ten, String? anh}) => VideoYt(id: id, ten: ten ?? this.ten, kenh: kenh, luc: luc, anh: anh ?? this.anh, xem: xem, giay: giay, ngan: ngan, kenhUrl: kenhUrl);
+  VideoYt doi({String? ten, String? anh, bool? live}) => VideoYt(id: id, ten: ten ?? this.ten, kenh: kenh, luc: luc, anh: anh ?? this.anh, xem: xem, giay: giay, ngan: ngan, kenhUrl: kenhUrl, live: live ?? this.live);
 
   factory VideoYt.tuMap(Map m) => VideoYt(
         id: (m['id'] as String?) ?? '',
@@ -34,6 +35,7 @@ class VideoYt {
         giay: ((m['giay'] as num?) ?? 0).toInt(),
         ngan: m['ngan'] == true,
         kenhUrl: (m['kenhUrl'] as String?) ?? '',
+        live: m['live'] == true || m['truc'] == true,
       );
 
   Map<String, Object> map() => {'id': id, 'ten': ten, 'kenh': kenh, 'luc': luc, 'anh': anh, 'xem': xem, 'giay': giay};

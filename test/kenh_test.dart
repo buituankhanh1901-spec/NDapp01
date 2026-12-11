@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dich_song_ngu/man_hinh_live.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dich_song_ngu/dong_co.dart';
 import 'package:dich_song_ngu/khung_phat_goc.dart';
@@ -90,7 +91,7 @@ void main() {
     expect(find.byKey(const Key('kenhVideoDau')), findsOneWidget, reason: 'KN4 video mới nhất trên Trang chủ');
   });
 
-  testWidgets('KN3 thẻ Shorts dạng lưới dọc; thẻ Trực tiếp: video đang live mở trên YouTube (KN5)', (t) async {
+  testWidgets('KN3 thẻ Shorts dạng lưới dọc; thẻ Trực tiếp: video đang live mở màn xem live trong app (KN5)', (t) async {
     await moKenh(t);
     await t.tap(find.byKey(const Key('the_shorts')));
     await t.pumpAndSettle();
@@ -99,10 +100,16 @@ void main() {
     await t.tap(find.byKey(const Key('the_livestreams')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('dong_L0000000001')).first);
-    await t.pumpAndSettle();
-    final m = goi.where((c) => c.method == 'moYoutube');
-    expect(m.single.arguments['id'], 'L0000000001');
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    // 1.7.7: video đang live xem ngay trong app (màn live riêng), không mở app gốc nữa
+    expect(goi.where((c) => c.method == 'moYoutube'), isEmpty);
+    expect(find.byType(ManHinhLive), findsOneWidget);
     expect(find.byType(ManHinhPhat), findsNothing);
+    expect(goi.lastWhere((c) => c.method == 'pgMo').arguments['id'], 'L0000000001');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
   });
 
   testWidgets('KN6 Giới thiệu: dịch mô tả, xem bài đăng trên YouTube; "xem thêm" mở thẻ Giới thiệu', (t) async {

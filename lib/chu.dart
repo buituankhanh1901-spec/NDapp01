@@ -401,7 +401,21 @@ class Chu {
   static const theGioiThieu = 'Giới thiệu';
   static const nguoiDangKy = 'người đăng ký';
   static const xemThem = '…xem thêm';
-  static const dangTrucTiep = 'Đang phát trực tiếp · mở bằng app gốc';
+  static const dangTrucTiep = 'Đang phát trực tiếp';
+  // 1.7.7 xem live
+  static const nhanLive = 'TRỰC TIẾP';
+  static const liveTre = '−30 giây';
+  static const liveVeTrucTiep = 'Trực tiếp';
+  static const liveKhop = 'Khớp phụ đề';
+  static const liveCanKhoa = 'Cần khoá AI để dịch';
+  static const liveNhapKhoa = 'Nhập khoá';
+  static const liveHet = 'Buổi live đã kết thúc';
+  static const liveXemLai = 'Xem lại';
+  static const liveDangXem = 'người đang xem';
+  static const tuNhanTieng = 'Tự nhận';
+  static const khongPhatDuoc = 'Không phát được';
+  static const toanManHinh = 'Toàn màn hình';
+  static const daTheoDoi = 'Đã theo dõi';
   static const theRong = 'Kênh chưa có nội dung ở mục này';
   static const video = 'video';
   static const xemCaDanhSach = 'Xem toàn bộ danh sách phát';

@@ -18,6 +18,11 @@ package com.dichsongngu.dich_song_ngu
 //  A2 dịch vụ phát nền bật lúc mở video (app đang ở trước); KHÔNG bật lúc đã ra nền (Android 12+ cấm → văng)
 //  A3 đang tạm dừng mà ra nền → giữ tạm dừng
 //  A4 báo đang chạy / dừng để giao diện giữ màn hình sáng (doiChay)
+// 1.7.7 LIVE:
+//  LV1 video trực tiếp → phát HLS, đứng sau trực tiếp HlsLive.DO_TRE_MS (để kịp nghe + dịch trước, phụ đề khớp từng câu)
+//  LV2 trangThai trả "gio" = giờ thật đang chiếu (khớp với giờ của câu dịch), "tre" = đang chậm bao nhiêu
+//  LV3 rơi khỏi cửa sổ live (mạng chậm lâu) → nhảy về vị trí mặc định, phát tiếp, không báo lỗi
+//  LV4 "Trực tiếp" → nhảy sát trực tiếp; "Khớp phụ đề" → lùi lại cho đủ độ trễ
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -35,6 +40,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.DefaultDashChunkSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -58,6 +65,7 @@ object TrinhPhatGoc {
     var doiChay: ((Boolean) -> Unit)? = null
     var doNet: List<Int> = emptyList(); private set
     var caoDangPhat = 0; private set
+    var live = false; private set
     private var rong = 0; private var cao = 0
 
     private val ytDash = YoutubeHttpDataSource.Factory().setRangeParameterEnabled(true).setRnParameterEnabled(true)
@@ -73,6 +81,11 @@ object TrinhPhatGoc {
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
+                if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {         // LV3
+                    NhatKy.tt("Live: rơi khỏi cửa sổ trực tiếp → về vị trí mặc định")
+                    player?.let { it.seekToDefaultPosition(); it.prepare() }
+                    return
+                }
                 loi = "${e.errorCodeName}: ${e.cause?.message ?: e.message ?: ""}".take(200)
                 NhatKy.loi("Trình phát không quảng cáo: $loi")                 // P1
             }
@@ -122,7 +135,7 @@ object TrinhPhatGoc {
     fun mo(ctx: Context, vid: String, batDauMs: Long, xong: (Map<String, Any?>) -> Unit) {
         val p = tao(ctx)
         val luot = ++luotMo
-        p.stop(); p.clearMediaItems(); loi = ""; id = vid; rong = 0; cao = 0                // P2
+        p.stop(); p.clearMediaItems(); loi = ""; id = vid; rong = 0; cao = 0; live = false   // P2
         batDichVu(ctx)                                                                      // A2
         NhatKy.tt("Trình phát không quảng cáo: lấy luồng $vid")
         Thread {
@@ -136,9 +149,9 @@ object TrinhPhatGoc {
                         if (canBangBat) canBang(true)
                         if (batDauMs > 0) p.seekTo(batDauMs)
                         p.playWhenReady = true
-                        doNet = ph.doNet; caoDangPhat = ph.cao
+                        doNet = ph.doNet; caoDangPhat = ph.cao; live = ph.hls != null
                         NhatKy.tt("Phát $vid sau ${System.currentTimeMillis() - t0}ms: ${ph.moTa()}")
-                        xong(mapOf("ok" to true, "ten" to ph.ten, "kenh" to ph.kenh, "giay" to ph.giay, "doNet" to ph.doNet, "cao" to ph.cao))
+                        xong(mapOf("ok" to true, "ten" to ph.ten, "kenh" to ph.kenh, "giay" to ph.giay, "doNet" to ph.doNet, "cao" to ph.cao, "live" to live, "hls" to (ph.hls ?: "")))
                     } catch (e: Throwable) { loi = e.javaClass.simpleName + " " + (e.message ?: ""); NhatKy.loi("Dựng nguồn phát $vid", e); xong(mapOf("ok" to false, "loi" to loi)) }
                 }, { e ->
                     loi = e.javaClass.simpleName + " " + (e.message ?: "").take(150)
@@ -164,6 +177,11 @@ object TrinhPhatGoc {
 
     private fun nguon(ph: NguonYoutube.Phat): MediaSource {
         val md = MediaMetadata.Builder().setTitle(ph.ten).setArtist(ph.kenh).also { m -> if (ph.anh.isNotEmpty()) m.setArtworkUri(Uri.parse(ph.anh)) }.build()
+        ph.hls?.let { u ->                                                                   // LV1
+            val lc = MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(HlsLive.DO_TRE_MS).setMinOffsetMs(1_500).setMaxOffsetMs(HlsLive.DO_TRE_MS + 90_000).build()
+            val muc = MediaItem.Builder().setUri(u).setMediaId(ph.id).setMediaMetadata(md).setLiveConfiguration(lc).build()
+            return HlsMediaSource.Factory(DefaultHttpDataSource.Factory().setUserAgent(NguonYoutube.UA).setAllowCrossProtocolRedirects(true)).createMediaSource(muc)
+        }
         val muc = { u: String -> MediaItem.Builder().setUri(u).setMediaId(ph.id).setMediaMetadata(md).build() }
         fun mot(l: NguonYoutube.Luong): MediaSource =
             if (l.dash != null) {
@@ -178,7 +196,28 @@ object TrinhPhatGoc {
         val p = player ?: return mapOf("ms" to 0, "chay" to false, "loi" to loi)
         return mapOf("id" to id, "ms" to p.currentPosition, "tong" to p.duration.coerceAtLeast(0), "chay" to p.isPlaying,
             "dem" to (p.playbackState == Player.STATE_BUFFERING), "het" to (p.playbackState == Player.STATE_ENDED),
-            "rong" to rong, "cao" to cao, "loi" to loi, "nen" to nen, "tuNen" to tuNen, "doNet" to doNet, "caoPhat" to caoDangPhat)
+            "rong" to rong, "cao" to cao, "loi" to loi, "nen" to nen, "tuNen" to tuNen, "doNet" to doNet, "caoPhat" to caoDangPhat) + trangThaiLive(p)
+    }
+
+    /** LV2: giờ thật đang chiếu + đang chậm bao nhiêu (chỉ khi live). */
+    private fun trangThaiLive(p: ExoPlayer): Map<String, Any?> {
+        if (!live) return mapOf("live" to false)
+        val tre = p.currentLiveOffset.let { if (it == C.TIME_UNSET) -1L else it }
+        var gio = -1L
+        val tl = p.currentTimeline
+        if (!tl.isEmpty) {
+            val w = androidx.media3.common.Timeline.Window(); tl.getWindow(p.currentMediaItemIndex, w)
+            if (w.windowStartTimeMs != C.TIME_UNSET) gio = w.windowStartTimeMs + p.currentPosition
+        }
+        return mapOf("live" to true, "tre" to tre, "gio" to gio, "hetLive" to (p.playbackState == Player.STATE_ENDED))
+    }
+
+    /** LV4 */
+    fun veTrucTiep() { val p = player ?: return; val d = p.duration; if (d != C.TIME_UNSET && d > 0) p.seekTo((d - 2_000).coerceAtLeast(0)) else p.seekToDefaultPosition() }
+    fun khopPhuDe() {
+        val p = player ?: return
+        val tre = p.currentLiveOffset.takeIf { it != C.TIME_UNSET } ?: return p.seekToDefaultPosition()
+        p.seekTo((p.currentPosition - (HlsLive.DO_TRE_MS - tre)).coerceAtLeast(0))
     }
 
     fun tua(ms: Long) { player?.seekTo(ms.coerceAtLeast(0)) }

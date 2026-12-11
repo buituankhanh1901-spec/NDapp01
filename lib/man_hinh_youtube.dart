@@ -23,6 +23,7 @@ import 'phien_phat.dart';
 import 'trang_k.dart';
 import 'man_hinh_kenh.dart' show ManHinhKenh, DongDsPhat;
 import 'youtube.dart';
+import 'man_hinh_live.dart';
 
 ThemeData chuDeToi() => ThemeData(
       useMaterial3: true,
@@ -44,11 +45,20 @@ class MauYt {
 
 /// Mở một video trong app. tuDich = bấm Dịch luôn (đường Chia sẻ từ app YouTube).
 Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', String dich = 'vi', int ms = 0, bool tuDich = false, CheDoMo cheDo = CheDoMo.thuong}) async {
-  HopDen.thaoTac('Mở video ${v.id}${tuDich ? ' (chia sẻ, tự dịch)' : ''}${cheDo != CheDoMo.thuong ? ' (${cheDo.name})' : ''}');
+  HopDen.thaoTac('Mở video ${v.id}${tuDich ? ' (chia sẻ, tự dịch)' : ''}${cheDo != CheDoMo.thuong ? ' (${cheDo.name})' : ''}${v.live ? ' (trực tiếp)' : ''}');
+  if (v.live) {
+    // 1.7.7: video đang phát trực tiếp → màn xem live riêng (xem trễ 30 giây, phụ đề khớp từng câu)
+    final rl = MaterialPageRoute<void>(settings: const RouteSettings(name: 'live'), builder: (_) => ManHinhLive(video: v, goc: goc, dich: dich));
+    final ht = ModalRoute.of(context);
+    final tuPhat = (ht?.settings.name == 'phat' || ht?.settings.name == 'live') && ht!.isCurrent;
+    final nv = tuPhat ? Navigator.of(context) : (khoaDieuHuong.currentState ?? Navigator.of(context));
+    await (tuPhat ? nv.pushReplacement(rl) : nv.push(rl));
+    return;
+  }
   final pd = PhienPhat.ban.pd?.id == v.id ? PhienPhat.ban.pd! : PhuDeVideo(id: v.id, ten: v.ten);
   final r = MaterialPageRoute<void>(settings: const RouteSettings(name: 'phat'), builder: (_) => ManHinhPhat(pd: pd, batDauMs: ms, dich: dich, goc: goc, video: v, tuDich: tuDich, cheDo: cheDo));
   final route = ModalRoute.of(context);
-  final tuManPhat = route?.settings.name == 'phat' && route!.isCurrent;
+  final tuManPhat = (route?.settings.name == 'phat' || route?.settings.name == 'live') && route!.isCurrent;
   final nav = tuManPhat ? Navigator.of(context) : (khoaDieuHuong.currentState ?? Navigator.of(context));
   // đang ở màn phát mà mở video khác → thay màn (không chồng nhiều màn phát)
   await (tuManPhat ? nav.pushReplacement(r) : nav.push(r));
@@ -86,6 +96,7 @@ class AnhVideo extends StatelessWidget {
           aspectRatio: 16 / 9,
           child: Stack(fit: StackFit.expand, children: [
             AnhMang(v.anhNho, nen: MauYt.o),
+            if (v.live) const Positioned(left: 6, bottom: 6, child: NhanLive()),
             if (v.giay > 0)
               Positioned(
                 right: 6,
@@ -562,4 +573,15 @@ class _ManHinhTimState extends State<ManHinhTim> {
       ),
     );
   }
+}
+
+/// 1.7.7: nhãn đỏ "TRỰC TIẾP" trên ảnh video đang phát trực tiếp.
+class NhanLive extends StatelessWidget {
+  const NhanLive({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(color: const Color(0xFFC42A31), borderRadius: BorderRadius.circular(4)),
+        child: const Text(Chu.nhanLive, style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+      );
 }

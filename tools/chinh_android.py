@@ -32,6 +32,7 @@ dependencies {
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")   // 1.7.7: xem live
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("androidx.webkit:webkit:1.18.0")   // 1.7.6: đăng nhập Google (bỏ dấu WebView)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
@@ -156,6 +157,8 @@ def gradle():
     if 'isCoreLibraryDesugaringEnabled' not in s:
         can('targetCompatibility = JavaVersion.VERSION_17' in s, 'không thấy compileOptions')
         s = s.replace('targetCompatibility = JavaVersion.VERSION_17', 'targetCompatibility = JavaVersion.VERSION_17\n        isCoreLibraryDesugaringEnabled = true', 1)
+    if 'NewPipeExtractor' in s and 'media3-exoplayer-hls' not in s:   # 1.7.7: bản build cũ → chèn HLS
+        s = s.replace('    implementation("androidx.media3:media3-exoplayer-dash:1.11.1")\n', '    implementation("androidx.media3:media3-exoplayer-dash:1.11.1")\n    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")\n', 1)
     if 'NewPipeExtractor' in s and 'androidx.webkit' not in s:   # 1.7.6: bản build đã có danh sách cũ → chèn thêm webkit
         s = s.replace('    implementation("androidx.media3:media3-session:1.11.1")\n', '    implementation("androidx.media3:media3-session:1.11.1")\n    implementation("androidx.webkit:webkit:1.18.0")\n', 1)
     if 'NewPipeExtractor' not in s:                      # bản build cũ có danh sách thư viện cũ → thay bằng danh sách mới

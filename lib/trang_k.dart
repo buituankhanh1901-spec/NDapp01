@@ -21,7 +21,7 @@ import 'hop_den_sheet.dart';
 import 'k_dich_vu.dart';
 import 'kenh_theo_doi.dart';
 import 'man_hinh_kenh.dart';
-import 'man_hinh_youtube.dart' show ManHinhTim, moVideoYt, chuDeToi;
+import 'man_hinh_youtube.dart' show ManHinhTim, moVideoYt, chuDeToi, NhanLive;
 import 'menu_video.dart' show ManHinhDanhSach, ManHinhSoTay, moBangLuu, moMenuVideo;
 import 'phien_phat.dart';
 import 'khung_phat_goc.dart' show CoThoiLuong, taoKhungMacDinh;
@@ -247,6 +247,7 @@ class OVideoK extends StatelessWidget {
                 aspectRatio: 16 / 9,
                 child: Stack(fit: StackFit.expand, children: [
                   AnhMang(v.anhNho, nen: MauK.the2),
+                  if (v.live) const Positioned(left: 5, bottom: 5, child: NhanLive()),
                   if (v.giay > 0)
                     Positioned(
                         right: 5,

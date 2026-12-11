@@ -1,7 +1,7 @@
 name: dich_song_ngu
 description: Dịch song ngữ trực tiếp cho video trên mọi app (YouTube, TikTok, trình phát...).
 publish_to: 'none'
-version: 1.7.6+54
+version: 1.7.7+55
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

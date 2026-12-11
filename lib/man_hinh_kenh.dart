@@ -3,7 +3,7 @@
 //  KN2 thẻ: Trang chủ (tự ghép) · Video · Shorts · Trực tiếp · Danh sách phát · Giới thiệu — chỉ hiện thẻ kênh có
 //  KN3 mỗi thẻ tự tải khi mở, cuộn gần cuối thì tải trang sau, giữ nguyên khi đổi qua lại
 //  KN4 Trang chủ: video mới nhất to ở trên, rồi các hàng Video / Shorts / Danh sách phát cuộn ngang, bấm "›" sang thẻ đó
-//  KN5 video đang phát trực tiếp → mở trên app YouTube (trình phát trong app không phát được luồng trực tiếp)
+//  KN5 video đang phát trực tiếp → 1.7.7: mở màn xem live trong app (trước đây mở app gốc)
 //  KN6 Giới thiệu: mô tả đầy đủ, nút dịch sang tiếng Việt, nút xem Bài đăng của kênh trên YouTube
 //  KN7 Danh sách phát: trang riêng, "Phát tất cả" = mở video đầu + đưa các video còn lại vào hàng chờ
 //  KN8 (1.7.3.8 mục 12) kính lúp trên đầu trang kênh → tìm video CHỈ trong kênh này
@@ -275,7 +275,7 @@ class _TheKenhState extends State<_TheKenh> with AutomaticKeepAliveClientMixin {
     }
   }
 
-  void _mo(VideoYt v) => _truc.contains(v.id) ? NguonThem.moYoutube(v.id) : moVideoYt(context, v, goc: widget.goc, dich: widget.dich);
+  void _mo(VideoYt v) => moVideoYt(context, _truc.contains(v.id) ? v.doi(live: true) : v, goc: widget.goc, dich: widget.dich); // 1.7.7: live xem trong app
 
   @override
   Widget build(BuildContext context) {

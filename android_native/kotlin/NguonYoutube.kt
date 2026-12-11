@@ -10,7 +10,7 @@ package com.dichsongngu.dich_song_ngu
 //  Y3 video có nhiều tiếng (YouTube tự lồng tiếng) → luôn chọn tiếng GỐC, không lấy tiếng lồng
 //  Y4 không có luồng hình riêng ≤ 720p → lấy luồng gộp (hình + tiếng); không có gì → lỗi để dùng trình phát chính thức
 //  Y5 trang sau của kết quả tìm / thịnh hành: giữ "mã trang" trong bộ nhớ, mã hết hạn → trả danh sách rỗng, không lỗi
-//  Y6 video trực tiếp (live) → không hỗ trợ ở trình phát này → báo lỗi để dùng trình phát chính thức
+//  Y6 video trực tiếp (live) → 1.7.7: phát bằng HLS (Phat.hls), không có HLS thì báo lỗi để dùng trình phát chính thức
 //  Y7 gọi lần đầu từ nhiều luồng cùng lúc → chỉ khởi động NewPipe một lần
 //  Y8 (1.6.6) thông tin video (kênh, video liên quan) dùng lại kết quả vừa lấy khi mở trình phát → không gọi YouTube 2 lần
 //  Y9 (1.6.6) trang kênh: tab "videos"; kênh không có tab đó → tab đầu tiên
@@ -112,8 +112,8 @@ object NguonYoutube {
     }
 
     // ---------- danh sách video ----------
-    data class Muc(val id: String, val ten: String, val kenh: String, val luotXem: Long, val luc: String, val giay: Long, val anh: String, val ngan: Boolean = false, val kenhUrl: String = "") {
-        fun map(): Map<String, Any?> = mapOf("id" to id, "ten" to ten, "kenh" to kenh, "xem" to luotXem, "luc" to luc, "giay" to giay, "anh" to anh, "ngan" to ngan, "kenhUrl" to kenhUrl)
+    data class Muc(val id: String, val ten: String, val kenh: String, val luotXem: Long, val luc: String, val giay: Long, val anh: String, val ngan: Boolean = false, val kenhUrl: String = "", val live: Boolean = false) {
+        fun map(): Map<String, Any?> = mapOf("id" to id, "ten" to ten, "kenh" to kenh, "xem" to luotXem, "luc" to luc, "giay" to giay, "anh" to anh, "ngan" to ngan, "kenhUrl" to kenhUrl, "live" to live)
     }
     data class Trang(val muc: List<Muc>, val tiep: String?)
 
@@ -129,10 +129,10 @@ object NguonYoutube {
         ds.filter { it.height in 1..400 }.maxByOrNull { it.height }?.url ?: ds.firstOrNull()?.url ?: ""
 
     private fun doi(ds: List<InfoItem>): List<Muc> = ds.filterIsInstance<StreamInfoItem>()
-        .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.POST_LIVE_STREAM }
+        .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.POST_LIVE_STREAM || it.streamType == StreamType.LIVE_STREAM }
         .mapNotNull { v -> maVideo(v.url)?.let { Muc(it, v.name, v.uploaderName ?: "", v.viewCount, lucViet(v.textualUploadDate ?: ""), v.duration, anhNho(v.thumbnails),
                 (try { v.isShortFormContent } catch (_: Throwable) { false }) || v.duration in 1..60 || "/shorts/" in v.url,
-                v.uploaderUrl ?: "") } }   // Y11; kenhUrl cho Clip (1.7.3.1)
+                v.uploaderUrl ?: "", live = v.streamType == StreamType.LIVE_STREAM) } }   // Y11; kenhUrl cho Clip (1.7.3.1); 1.7.7 live
 
     private val DON_VI = mapOf("second" to "giây", "minute" to "phút", "hour" to "giờ", "day" to "ngày", "week" to "tuần", "month" to "tháng", "year" to "năm")
     /** "3 days ago" → "3 ngày trước"; "Streamed 2 hours ago" → "Phát trực tiếp 2 giờ trước"; dạng khác giữ nguyên. */
@@ -231,7 +231,7 @@ object NguonYoutube {
     /** Một luồng đã chọn. dash = bản kê DASH tự dựng (tua nhanh, không bị bóp tốc độ); null = phát thẳng url. */
     data class Luong(val url: String, val dash: String?, val moTa: String)
     data class Phat(val id: String, val ten: String, val kenh: String, val giay: Long, val anh: String, val hinh: Luong?, val tieng: Luong?, val gop: Luong?,
-                    val doNet: List<Int> = emptyList(), val cao: Int = 0) {
+                    val doNet: List<Int> = emptyList(), val cao: Int = 0, val hls: String? = null) {
         fun moTa() = "hình ${hinh?.moTa ?: "-"}, tiếng ${tieng?.moTa ?: "-"}, gộp ${gop?.moTa ?: "-"}"
     }
 
@@ -356,9 +356,7 @@ object NguonYoutube {
         .map { mapOf("url" to it.url, "ten" to it.name, "kenh" to (it.uploaderName ?: ""), "so" to it.streamCount, "anh" to anhNho(it.thumbnails)) }
 
     /** Video có cả video đang phát trực tiếp (thẻ Trực tiếp) — đánh dấu truc=true. */
-    private fun doiCoTruc(ds: List<InfoItem>): List<Map<String, Any?>> = doi(ds).map { it.map() } +
-        ds.filterIsInstance<StreamInfoItem>().filter { it.streamType == StreamType.LIVE_STREAM }
-            .mapNotNull { v -> maVideo(v.url)?.let { Muc(it, v.name, v.uploaderName ?: "", v.viewCount, "", 0, anhNho(v.thumbnails)).map() + ("truc" to true) } }
+    private fun doiCoTruc(ds: List<InfoItem>): List<Map<String, Any?>> = doi(ds).map { if (it.live) it.map() + ("truc" to true) else it.map() }   // 1.7.7: doi() đã có live
 
     /** Mở một thẻ kênh (ma từ kenh().the) hoặc trang sau của nó. */
     fun theKenh(ma: String, maTrang: String? = null): Map<String, Any?> {
@@ -400,7 +398,10 @@ object NguonYoutube {
     fun layLuong(id: String): Phat {
         bat()
         val i = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
-        if (i.streamType == StreamType.LIVE_STREAM || i.streamType == StreamType.AUDIO_LIVE_STREAM) throw IllegalStateException("video trực tiếp")   // Y6
+        if (i.streamType == StreamType.LIVE_STREAM || i.streamType == StreamType.AUDIO_LIVE_STREAM) {               // Y6 (1.7.7)
+            val hls = i.hlsUrl?.takeIf { it.isNotEmpty() } ?: throw IllegalStateException("video trực tiếp")
+            return Phat(id, i.name, i.uploaderName ?: "", 0, anhNho(i.thumbnails), null, null, null, hls = hls)
+        }
         val g = i.duration
         val h = chonHinh(i.videoOnlyStreams, if (caoChon > 0) caoChon else CAO_TU_DONG); val t = chonTieng(i.audioStreams)
         val gop = i.videoStreams.filter { !it.isVideoOnly && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.maxByOrNull { it.height }
