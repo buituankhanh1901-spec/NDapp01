@@ -1,4 +1,6 @@
 analyzer:
   exclude:
     - build/**
+    # bản sao trình phát (third_party): công cụ sinh code pigeon/jnigen của tác giả không dùng trong app
+    - third_party/**
 include: package:flutter_lints/flutter.yaml

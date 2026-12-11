@@ -11,7 +11,6 @@ import 'package:dich_song_ngu/cai_dat_ai.dart';
 import 'package:dich_song_ngu/hop_den.dart';
 import 'package:dich_song_ngu/man_hinh_ai.dart';
 import 'package:dich_song_ngu/man_hinh_phat.dart';
-import 'package:dich_song_ngu/phien_phat.dart';
 import 'package:dich_song_ngu/man_hinh_video.dart';
 import 'package:dich_song_ngu/trinh_phat.dart';
 import 'thanh_dien_thoai_test.dart' as th;

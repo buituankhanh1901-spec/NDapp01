@@ -113,7 +113,7 @@ class ThongDich(
     fun nenXa() = giu.quaLau(bayGio())
 
     /** van = văn bản mới nghe được; het = dịch hết (người nói đã ngừng lâu). */
-    fun xuLy(van: String, het: Boolean = false): Hien? {
+    fun xuLy(van: String, het: Boolean = false, dauCau: Boolean = coDauCau): Hien? {   // dauCau: theo nguồn nghe của đoạn này (1.7.8)
         val doan = giu.ghep(van)
         if (doan.isBlank()) return null
         val hetDoan = het || doan.length > PhienDich.DOAN_TOI_DA
@@ -133,7 +133,7 @@ class ThongDich(
             loiAiCuoi = "AI không trả lời được"
         }
         // Dự phòng: chỉ dịch phần đã trọn câu (nếu biết dấu câu), phần dở giữ lại
-        val (tron, conLai) = if (coDauCau && !hetDoan) PhienDich.tachCauTron(doan) else doan to ""
+        val (tron, conLai) = if (dauCau && !hetDoan) PhienDich.tachCauTron(doan) else doan to ""
         if (tron.isBlank()) { giu.datConLai(conLai, bayGio()); return null }
         val d = duPhong(tron) ?: run { giu.datConLai(conLai, bayGio()); return null }
         demDuPhong++

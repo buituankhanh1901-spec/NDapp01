@@ -9,7 +9,6 @@ import 'package:dich_song_ngu/dong_co.dart';
 import 'package:dich_song_ngu/khung_phat_goc.dart';
 import 'package:dich_song_ngu/man_hinh_phat.dart';
 import 'package:dich_song_ngu/phien_phat.dart';
-import 'package:dich_song_ngu/trinh_phat.dart';
 import 'package:dich_song_ngu/youtube.dart';
 import '../dich_bai_test.dart' as d;
 import '../phien_phat_test.dart' show KhungGoc;

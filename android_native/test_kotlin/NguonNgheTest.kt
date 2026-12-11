@@ -69,4 +69,32 @@ class NguonNgheTest {
         assertEquals("thieu", NguonNghe.theoMaLoi(403))
         assertNull(NguonNghe.theoMaLoi(500)); assertNull(NguonNghe.theoMaLoi(0))
     }
+
+    @Test fun maLoi_geminiKhoaSaiTra400() {                                        // 1.7.8 lỗi 4
+        val than = """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}"""
+        assertEquals("thieu", NguonNghe.theoMaLoi(400, than))
+        assertEquals("thieu", NguonNghe.theoMaLoi(400, "Lỗi 400 (API key not valid. Please pass a valid API key.)"))   // dạng AiDich.moTaLoi
+        assertNull(NguonNghe.theoMaLoi(400, "Lỗi 400 (Request payload size exceeds the limit)"))                        // 400 khác: lỗi tạm
+        assertNull(NguonNghe.theoMaLoi(400))
+        assertNull(NguonNghe.theoMaLoi(500, than))
+    }
+
+    @Test fun dauCauTheoNguon() {                                                   // 1.7.8 lỗi 3
+        assertEquals(false, NguonNghe.coDauCau("may"))                              // Vosk: chữ thường, không dấu câu
+        assertEquals(true, NguonNghe.coDauCau("groq"))
+        assertEquals(true, NguonNghe.coDauCau("gemini"))
+    }
+
+    @Test fun docSuKienKhiDangGhi() {                                               // 1.7.8 lỗi 6
+        val c = NguonNghe.Chuoi(NguonNghe.MAC_DINH)
+        val loi = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val ghi = Thread {
+            for (i in 0 until 20_000) { c.danhDau("groq", "het", i * 2L); c.sanSang("groq", i * 2L + 1) }
+        }
+        ghi.start()
+        try { while (ghi.isAlive) c.suKienSau(0).map { it.id } } catch (e: Throwable) { loi.set(e) }
+        ghi.join()
+        assertNull(loi.get())
+        assertTrue(c.suKienSau(0).size in 1..20)
+    }
 }

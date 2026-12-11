@@ -975,7 +975,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
           if (_khung is KhungPhatTuDong)
             TextButton.icon(
               key: const Key('nutThuLaiPhat'),
-              onPressed: () => (_khung as KhungPhatTuDong).thuLai(),
+              onPressed: () => _khung.thuLai(),
               icon: const Icon(Icons.refresh),
               label: const Text(Chu.thuLai),
             ),

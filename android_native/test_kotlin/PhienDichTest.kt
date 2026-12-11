@@ -106,6 +106,17 @@ class PhienDichTest {
         assertEquals("I was going", t.giu.conLai)
     }
 
+    @Test fun thongDich_nguonKhongDauCau_dichCaDoan() {                               // 1.7.8 lỗi 3: nghe trên máy (Vosk)
+        val dp = mutableListOf<String>()
+        val t = ThongDich("skill", "", coDauCau = true, goiAi = null, duPhong = { dp += it; "[dịch] $it" })
+        val a = t.xuLy("xin chao cac ban hom nay", dauCau = false)!!
+        assertEquals(listOf("xin chao cac ban hom nay"), dp)
+        assertEquals("xin chao cac ban hom nay", a.goc)
+        assertEquals("", t.giu.conLai)
+        assertNull(t.xuLy("chung ta noi ve"))                                        // mặc định vẫn theo coDauCau (chờ dấu câu)
+        assertEquals("chung ta noi ve", t.giu.conLai)
+    }
+
     @Test fun thongDich_aiTraConLaiSai_khongMatChu() {
         val t = ThongDich("skill", "", false, { """{"dich":"Xin chào.","camxuc":"vui","con_lai":"chữ không có trong đoạn","thuat_ngu":{}}""" }, { null })
         t.xuLy("hello")

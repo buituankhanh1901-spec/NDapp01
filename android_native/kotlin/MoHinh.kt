@@ -39,9 +39,12 @@ object MoHinh {
             .build()
     )
 
+    /** Giữ lượt tải (cả tai lẫn taiChiVosk dùng chung, tránh hai lượt chạy cùng lúc). */
+    @Synchronized private fun giuLuot(): Boolean { if (dangTai) return false; dangTai = true; return true }
+
     fun tai(ctx: Context, vosk: String, goc: String, dich: String) {
-        if (dangTai) return
-        dangTai = true; phanTram = 0; loi = ""
+        if (!giuLuot()) return
+        phanTram = 0; loi = ""
         val app = ctx.applicationContext
         Thread {
             try {
@@ -76,10 +79,11 @@ object MoHinh {
 
     /** 1.7.8: chỉ tải gói nghe Vosk (live nghe trên máy không cần bộ dịch ML Kit). */
     fun taiChiVosk(ctx: Context, vosk: String, xong: () -> Unit) {
-        if (dangTai) return
-        dangTai = true; phanTram = 0; loi = ""
         val app = ctx.applicationContext
         Thread {
+            // 1.7.8 lỗi 5: đang có lượt tải khác thì chờ nó xong rồi làm tiếp, không lặng lẽ bỏ yêu cầu
+            if (!LuotTai.cho(giu = { giuLuot() })) { loi = "Đang tải gói khác quá lâu. Bấm Tải lại sau."; NhatKy.tt("Tải gói nghe: chờ lượt quá lâu"); return@Thread }
+            phanTram = 0; loi = ""
             try { if (!daCoVosk(app, vosk)) taiVosk(app, vosk); phanTram = 100; xong() }
             catch (e: Throwable) { loi = "Tải lỗi: ${e.message ?: e.javaClass.simpleName}"; NhatKy.loi("Tải gói nghe", e) }
             finally { dangTai = false }
@@ -110,5 +114,18 @@ object MoHinh {
         zip.delete()
         phanTram = 85
         File(dich, ".xong").writeText("ok")
+    }
+}
+
+/** 1.7.8 lỗi 5: chờ tới lượt tải. giu() = thử giữ lượt (true = được). Thuần → có bài kiểm tra. */
+object LuotTai {
+    fun cho(giu: () -> Boolean, toiDaMs: Long = 30 * 60_000L, ngu: (Long) -> Unit = { Thread.sleep(it) },
+            bayGio: () -> Long = { System.currentTimeMillis() }): Boolean {
+        val bd = bayGio()
+        while (!giu()) {
+            if (bayGio() - bd >= toiDaMs) return false
+            ngu(500)
+        }
+        return true
     }
 }

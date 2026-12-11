@@ -76,7 +76,7 @@ object NgheLive {
 
     fun moi(): Map<String, Any?> = mapOf("tt" to trangThai, "soCau" to kho.tong, "giay" to giayDaNghe,
         "nguon" to chuoi.dang(), "nguonTt" to chuoi.bangTrangThai(),
-        "suKien" to chuoi.suKien.map { mapOf("so" to it.so, "id" to it.id, "quayVe" to it.quayVe, "bao" to it.bao) })
+        "suKien" to chuoi.suKienSau(0).map { mapOf("so" to it.so, "id" to it.id, "quayVe" to it.quayVe, "bao" to it.bao) })
 
     /** Hết nguồn: còn mỗi nghe trên máy chưa tải gói → "tai", còn lại → "khoa". */
     private fun trangThaiHetNguon() = if (chuoi.ds.any { it.bat && chuoi.trangThai(it.id) == "tai" }) "tai" else "khoa"
@@ -248,7 +248,7 @@ object NgheLive {
                         hanMuc.phat(System.currentTimeMillis())
                         so429[nguon] = (so429[nguon] ?: 0) + 1
                     }
-                    val ttMoi = if (ma == 429 && (so429[nguon] ?: 0) < 3) null else NguonNghe.theoMaLoi(ma)
+                    val ttMoi = if (ma == 429 && (so429[nguon] ?: 0) < 3) null else NguonNghe.theoMaLoi(ma, loi[0])
                     if (ttMoi != null) {
                         so429.remove(nguon)
                         val ke = chuoi.danhDau(nguon, ttMoi, System.currentTimeMillis())
@@ -263,7 +263,7 @@ object NgheLive {
                 if (van.isBlank() || NgheWhisper.laCauBia(van)) continue
                 goiY = "$goiY $van".takeLast(300)
                 if (bdGiu < 0) bdGiu = bd
-                val h = td.xuLy(van) ?: continue
+                val h = td.xuLy(van, dauCau = NguonNghe.coDauCau(nguon)) ?: continue
                 kho.them(HlsLive.Cau(bdGiu, kt, h.goc, h.dich))
                 bdGiu = if (td.giu.conLai.isNotBlank()) kt - 1500 else -1
             }

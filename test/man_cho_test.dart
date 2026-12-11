@@ -1,6 +1,5 @@
 // 1.7.3.9: màn chờ + ảnh nhẹ hơn
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dich_song_ngu/anh_mang.dart';
 import 'package:dich_song_ngu/dong_co.dart';

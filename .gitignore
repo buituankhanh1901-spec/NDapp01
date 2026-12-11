@@ -8,5 +8,5 @@ khoa.properties
 # tệp sinh ra khi build / kiểm tra
 .dart_tool/
 build/
-android/
+/android/
 test/anh/*.png

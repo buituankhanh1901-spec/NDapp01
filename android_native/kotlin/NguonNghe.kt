@@ -95,10 +95,15 @@ object NguonNghe {
         @Synchronized fun suKienSau(so: Int): List<SuKien> = suKien.filter { it.so > so }
     }
 
-    /** Mã lỗi khi nghe → trạng thái nguồn (null = lỗi tạm, thử lại cùng nguồn). */
-    fun theoMaLoi(ma: Int): String? = when (ma) {
-        429 -> "het"
-        401, 403 -> "thieu"
+    /** Mã lỗi khi nghe → trạng thái nguồn (null = lỗi tạm, thử lại cùng nguồn).
+     *  1.7.8 lỗi 4: Gemini báo khoá sai bằng mã 400 (API_KEY_INVALID) → coi là thiếu khoá; 400 khác vẫn là lỗi tạm. */
+    fun theoMaLoi(ma: Int, than: String = ""): String? = when {
+        ma == 429 -> "het"
+        ma == 401 || ma == 403 -> "thieu"
+        ma == 400 && (than.contains("API_KEY_INVALID") || than.contains("API key not valid", ignoreCase = true)) -> "thieu"
         else -> null
     }
+
+    /** 1.7.8 lỗi 3: nghe trên máy (Vosk) trả chữ không dấu câu → không chờ dấu câu để tách câu. */
+    fun coDauCau(nguon: String) = nguon != "may"
 }
