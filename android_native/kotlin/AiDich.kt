@@ -55,7 +55,7 @@ object AiDich {
                 than.put("reasoning_effort", if (ch.url.contains("generativelanguage") && ch.model.contains("flash") && !ch.model.contains("lite")) "none" else "low")   // 1.6.7.2: Gemini Flash tắt suy nghĩ
             val dau = mutableMapOf("Content-Type" to "application/json")
             if (ch.khoa.isNotBlank()) dau["Authorization"] = "Bearer ${ch.khoa}"
-            if (ch.url.contains("openrouter.ai")) { dau["HTTP-Referer"] = "https://github.com/dich-song-ngu"; dau["X-Title"] = "Dich Song Ngu" }
+            if (ch.url.contains("openrouter.ai")) { dau["HTTP-Referer"] = "https://github.com/dich-song-ngu"; dau["X-Title"] = "Nghe Dich 01" }
             YeuCau(ch.url, dau, than.toString())
         }
     }

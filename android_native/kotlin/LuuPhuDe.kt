@@ -11,7 +11,7 @@ import java.util.Date
 import java.util.Locale
 
 /** LƯU PHỤ ĐỀ SONG NGỮ (.srt). Mỗi câu GHI NGAY ra file tạm rồi quên → bộ nhớ không tăng dù xem hàng giờ
- *  (1 giờ ≈ 1.000 câu ≈ 300 KB trên máy, 0 KB trong RAM). Khi dừng thì chép sang thư mục Download/DichSongNgu.
+ *  (1 giờ ≈ 1.000 câu ≈ 300 KB trên máy, 0 KB trong RAM). Khi dừng thì chép sang thư mục Download/NgheDich01.
  *  Phần ghi là logic thuần, có bài kiểm tra. */
 class LuuPhuDe(private val tep: File) {
     private val w = tep.bufferedWriter(Charsets.UTF_8)
@@ -38,24 +38,24 @@ class LuuPhuDe(private val tep: File) {
 
         fun tenTep(luc: Date = Date()) = "phude-song-ngu-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(luc) + ".srt"
 
-        /** Chép file tạm sang Download/DichSongNgu (Android 10+ không cần xin quyền). Trả về chỗ đã lưu, lỗi → null. */
+        /** Chép file tạm sang Download/NgheDich01 (Android 10+ không cần xin quyền). Trả về chỗ đã lưu, lỗi → null. */
         fun xuatRaDownload(ctx: Context, tam: File, ten: String): String? = try {
             if (Build.VERSION.SDK_INT >= 29) {
                 val cv = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, ten)
                     put(MediaStore.MediaColumns.MIME_TYPE, "application/x-subrip")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DichSongNgu")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NgheDich01")
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val r = ctx.contentResolver
                 val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw Exception("không tạo được file")
                 r.openOutputStream(uri)!!.use { o -> tam.inputStream().use { it.copyTo(o) } }
                 cv.clear(); cv.put(MediaStore.MediaColumns.IS_PENDING, 0); r.update(uri, cv, null, null)
-                "Download/DichSongNgu/$ten"
+                "Download/NgheDich01/$ten"
             } else {
-                val thu = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "DichSongNgu").apply { mkdirs() }
+                val thu = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "NgheDich01").apply { mkdirs() }
                 tam.copyTo(File(thu, ten), overwrite = true)
-                "Android/data/${ctx.packageName}/files/Download/DichSongNgu/$ten"
+                "Android/data/${ctx.packageName}/files/Download/NgheDich01/$ten"
             }
         } catch (e: Throwable) { NhatKy.loi("Lưu phụ đề", e); null }
     }

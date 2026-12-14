@@ -10,7 +10,7 @@ class Chu {
   static const ungHoGioiThieu = 'App do một người tự làm, miễn phí và không quảng cáo. Mỗi khoản ủng hộ giúp app được cập nhật tiếp.';
   static const ungHoHuongDan = 'Bấm "Lưu ảnh QR", rồi mở MoMo hoặc ZaloPay, chọn Quét mã, rồi chọn ảnh vừa lưu trong thư viện.';
   static const luuQr = 'Lưu ảnh QR';
-  static const daLuuQr = 'Đã lưu ảnh vào thư viện (thư mục Pictures/DichSongNgu)';
+  static const daLuuQr = 'Đã lưu ảnh vào thư viện (thư mục Pictures/NgheDich01)';
   static const khongLuuQr = 'Không lưu được ảnh. Bạn chụp màn hình rồi quét ảnh đó nhé.';
   static const chuaCoQr = 'Chưa có mã';
   static const dong = 'Đóng';
@@ -121,7 +121,7 @@ class Chu {
       'Tên riêng, thuật ngữ đã dịch được nhớ suốt lần xem để dịch thống nhất.';
   static const conLai = 'Giữ lại chờ câu sau';
   static const luuSrt = 'Lưu phụ đề song ngữ (.srt)';
-  static const luuSrtGhiChu = 'Khi dừng, lưu vào Download/DichSongNgu. Ghi dần từng câu ra máy nên xem lâu cũng không tốn bộ nhớ.';
+  static const luuSrtGhiChu = 'Khi dừng, lưu vào Download/NgheDich01. Ghi dần từng câu ra máy nên xem lâu cũng không tốn bộ nhớ.';
   static const soThuatNgu = 'Sổ thuật ngữ đã học';
   static const soThuatNguGhiChu =
       'Tên riêng, thuật ngữ AI đã dịch được nhớ qua các lần xem. Lần sau gặp lại, AI được nhắc cách dịch cũ nên dịch thống nhất ngay (không cần huấn luyện). Mục nào dịch sai thì xoá đi.';

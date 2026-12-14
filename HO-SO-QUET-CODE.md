@@ -2,7 +2,7 @@
 Lập ngày 30/11/2026 bởi phiên đã làm app. Chỉ ghi điều đã biết; không có giá trị khoá/mật khẩu nào trong file này.
 
 ## 1. Tổng quan
-1. **Tên, mô tả:** "Nghe Dịch 01" (trước là "Dịch Song Ngữ"), mã app `com.dichsongngu.dich_song_ngu`. App Android xem YouTube trong app, dịch phụ đề và lồng tiếng sang tiếng Việt; có chế độ nghe âm thanh đang phát trong máy rồi dịch trực tiếp.
+1. **Tên, mô tả:** "Nghe Dịch 01" (trước là "Dịch Song Ngữ"), mã app `com.nghedich01.nghe_dich_01` (từ 1.7.8; trước là `com.dichsongngu.dich_song_ngu`, gói code Kotlin bên trong vẫn giữ tên cũ). App Android xem YouTube trong app, dịch phụ đề và lồng tiếng sang tiếng Việt; có chế độ nghe âm thanh đang phát trong máy rồi dịch trực tiếp.
 2. **Người dùng chính:** người Việt muốn xem video tiếng nước ngoài. Độ tuổi: CHƯA RÕ. App không giới hạn tuổi, không hỏi tuổi, không có chế độ trẻ em; trẻ dưới 16 vẫn có thể dùng.
 3. **Thị trường:** Việt Nam. Không nhắm cộng đồng tôn giáo hay dân tộc nào.
 4. **Nền tảng:** Android (minSdk 26, targetSdk theo Flutter 3.50.1), chỉ arm và arm64.

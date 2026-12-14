@@ -10,7 +10,7 @@ class CaiDatPhienDich {
   String xungHo;
   String tuDien;
   String khoaGroq; // dùng chung với khoá Groq ở Cổng nối AI
-  bool luuSrt; // lưu phụ đề song ngữ ra Download/DichSongNgu
+  bool luuSrt; // lưu phụ đề song ngữ ra Download/NgheDich01
   CaiDatPhienDich({this.nghe = 'tudong', this.theLoai = '', this.xungHo = '', this.tuDien = '', this.khoaGroq = '', this.luuSrt = false});
 
   /// Nghe thật sự dùng: 'whisper' hoặc 'vosk'.

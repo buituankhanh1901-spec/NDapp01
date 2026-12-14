@@ -60,14 +60,21 @@ jobs:
       - name: Build APK
         run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 --dart-define=HOP_DEN=false   # bản phát hành: không hộp đen
 
+      - name: Đặt tên file APK   # 1.7.8: tên theo app Nghe Dịch 01, kèm số bản
+        run: |
+          V=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          cd build/app/outputs/flutter-apk
+          for a in arm64-v8a armeabi-v7a x86_64; do mv "app-$a-release.apk" "NgheDich01-$V-$a.apk"; done
+          ls -la NgheDich01-*.apk
+
       - name: Kiểm tra phần tải file (lõi Kotlin)
         run: cd android && ./gradlew :app:testDebugUnitTest
 
       - name: Đưa APK vào Artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
-          name: dich-song-ngu-apk
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          name: nghe-dich-01-apk
+          path: build/app/outputs/flutter-apk/NgheDich01-*.apk
 
   # Đẩy tag dạng v1.2.3 → tự tạo trang Releases kèm 3 file APK (đã ký khoá chính thức).
   phat_hanh:
@@ -83,7 +90,7 @@ jobs:
       - name: Lấy APK vừa build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
-          name: dich-song-ngu-apk
+          name: nghe-dich-01-apk
           path: apk
 
       - name: Đặt tên file và tạo Releases
@@ -93,7 +100,7 @@ jobs:
         run: |
           V="${TAG#v}"
           mkdir -p phat
-          for a in arm64-v8a armeabi-v7a x86_64; do cp "apk/app-$a-release.apk" "phat/NgheDich01-$V-$a.apk"; done
+          for a in arm64-v8a armeabi-v7a x86_64; do cp "apk/NgheDich01-$V-$a.apk" "phat/"; done   # 1.7.8: đã đặt tên ở bước build
           NOTE=".github/phat-hanh/$TAG.md"
           if [ -f "$NOTE" ]; then GHICHU=(--notes-file "$NOTE"); else GHICHU=(--generate-notes); fi
           gh release create "$TAG" phat/*.apk --title "Nghe Dịch 01 — $V" "${GHICHU[@]}"

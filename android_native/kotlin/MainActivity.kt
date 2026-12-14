@@ -492,7 +492,7 @@ class MainActivity : FlutterActivity() {
         } catch (e: Throwable) { NhatKy.loi("Cửa sổ nhỏ", e); "khongHoTro" }
     }
 
-    /** 1.6.11 U3: lưu ảnh (mã QR ủng hộ) vào thư viện ảnh Pictures/DichSongNgu. Android 10+ không cần xin quyền. */
+    /** 1.6.11 U3: lưu ảnh (mã QR ủng hộ) vào thư viện ảnh Pictures/NgheDich01. Android 10+ không cần xin quyền. */
     // ---------- 1.6.13: tiếng vỗ tay khi cảm ơn ----------
     //  CO6 máy đang im lặng / rung → không phát; phát theo âm lượng nhạc
     //  CO3 gọi dungAm hoặc phát lần mới → dừng tiếng cũ, giải phóng MediaPlayer
@@ -570,7 +570,7 @@ class MainActivity : FlutterActivity() {
         val v = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, ten)
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/DichSongNgu")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/NgheDich01")
             put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)              // DeepSeek soát: ghi xong mới hiện trong thư viện
         }
         val u = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return "loi"

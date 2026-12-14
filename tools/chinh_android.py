@@ -10,6 +10,9 @@ NATIVE = os.path.join(GOC, 'android_native')
 APP = os.path.join(GOC, 'android', 'app')
 GOI = 'com/dichsongngu/dich_song_ngu'
 TEN_APP = 'Nghe Dịch 01'
+# 1.7.8: mã app mới theo tên app (máy coi là app khác bản cũ com.dichsongngu.dich_song_ngu).
+# Gói Kotlin/namespace bên trong vẫn giữ com.dichsongngu.dich_song_ngu (Android cho phép mã app khác gói code).
+MA_APP = 'com.nghedich01.nghe_dich_01'
 
 QUYEN = [
     'android.permission.INTERNET',
@@ -119,6 +122,8 @@ def gradle():
     can(os.path.exists(p), 'không thấy android/app/build.gradle.kts')
     s = doc(p)
     s = re.sub(r'minSdk = flutter\.minSdkVersion', 'minSdk = 26', s)   # Android 8.0+: giọng mạng, tự giảm tiếng
+    s, so = re.subn(r'applicationId = "[^"]*"', f'applicationId = "{MA_APP}"', s, count=1)   # 1.7.8
+    can(so == 1, 'không thấy applicationId trong android/app/build.gradle.kts')
     # 1.6.11: khoá ký KHÔNG nằm trong mã nguồn công khai. Lấy từ android_native/dich.jks + android_native/khoa.properties
     # (hai tệp này bị .gitignore chặn; trên GitHub Actions do bước "Lấy khoá ký" ghi ra từ Secrets).
     # Không có khoá → ký bằng khoá debug (bản tự build của người khác, không cập nhật đè được bản chính thức).
