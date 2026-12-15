@@ -377,7 +377,7 @@ class Chu {
   static const xemNghia = 'Xem nghĩa';
   static const soTay = 'Sổ tay câu';
   static const soTayTrong = 'Chưa lưu câu nào. Giữ tay vào một câu phụ đề rồi chọn "Lưu vào sổ tay".';
-  static const canBang = 'Cân bằng tiếng nói';
+  static const canBang = 'Nghe rõ lời thoại'; // 1.8.0: trước là 'Cân bằng tiếng nói'
   static const canBangPhu = 'Tiếng nói rõ hơn, nhạc nền nhỏ lại';
   static const cheDoHoc = 'Chế độ học';
   static const cheDoHocPhu = 'Ẩn tiếng Việt, che một từ tiếng Anh để tự đoán';
@@ -587,4 +587,35 @@ class Chu {
   static const kTraLoi = 'trả lời';
   static const kDichBl = 'Dịch';
   static const kAmLuong = 'Âm lượng';
+  // 1.8.0 đợt 1 (mẫu RQYo1AwCkEXRzQHBfG9F5x)
+  static const amLuongVideo = 'Âm lượng video';
+  static const nhoChoVideo = 'Nhớ cho video này';
+  static const boQuaIm = 'Bỏ qua đoạn im lặng';
+  static const chinhLech = 'Chỉnh lệch';
+  static const lechKhop = 'Khớp';
+  static const veKhong = 'Về 0';
+  static const lechPhuDe = 'Phụ đề';
+  static const lechTieng = 'Tiếng';
+  static const bamKhiNghe = 'Bấm khi nghe câu này';
+  static const daKhop = 'Đã khớp';
+  static const xong = 'Xong';
+  static const chamLai = 'chậm lại';
+  static const somHon = 'sớm hơn';
+  static const tiengChamLai = 'tiếng chậm lại';
+  static const tiengSomHon = 'tiếng sớm hơn';
+  static const dangKhop = 'đang khớp';
+  static const giay = 'giây';
+  static const chupKhung = 'Chụp khung hình';
+  static const daLuuAnh = 'Đã lưu ảnh';
+  static const xem = 'Xem';
+  static const chuaCoHinh = 'Chưa có hình để chụp';
+  static const chupLoi = 'Không chụp được';
+  static const batDauTu = 'Bắt đầu từ';
+  static const guiLink = 'Gửi link';
+  static const chepLink = 'Chép link';
+  static const daChepLink = 'Đã chép link';
+  static const dang4g = 'Đang dùng 4G';
+  static const xem480 = 'Xem 480p';
+  static const vanXem = 'Vẫn xem';
+  static const khongHoiHomNay = 'Không hỏi lại hôm nay';
 }

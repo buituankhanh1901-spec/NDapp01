@@ -23,6 +23,12 @@ package com.dichsongngu.dich_song_ngu
 //  LV2 trangThai trả "gio" = giờ thật đang chiếu (khớp với giờ của câu dịch), "tre" = đang chậm bao nhiêu
 //  LV3 rơi khỏi cửa sổ live (mạng chậm lâu) → nhảy về vị trí mặc định, phát tiếp, không báo lỗi
 //  LV4 "Trực tiếp" → nhảy sát trực tiếp; "Khớp phụ đề" → lùi lại cho đủ độ trễ
+// 1.8.0 ĐỢT 1:
+//  D1 âm lượng video tới 200%: phần quá 100% dùng LoudnessEnhancer (tăng dB), dưới 100% hạ player.volume như cũ
+//  D2 bỏ qua đoạn im lặng (skipSilence của ExoPlayer), nhớ qua các video
+//  D3 chỉnh lệch tiếng: bộ xử lý LechTieng nằm trong đường tiếng (xem LechTieng.kt)
+//  D4 nghe rõ lời thoại = cân bằng tiếng nói cũ + lọc bớt tiếng trầm, nâng dải giọng nói 1–4 kHz
+//  D5 chụp khung hình từ bề mặt vẽ (ChupKhung.kt)
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -78,7 +84,13 @@ object TrinhPhatGoc {
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setRenderersFactory(object : androidx.media3.exoplayer.DefaultRenderersFactory(ctx.applicationContext) {   // D3
+                override fun buildAudioSink(c: Context, f: Boolean, pp: Boolean): androidx.media3.exoplayer.audio.AudioSink =
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c).setEnableFloatOutput(f).setEnableAudioTrackPlaybackParams(pp)
+                        .setAudioProcessors(arrayOf(LechTieng)).build()
+            })
             .build()
+        p.skipSilenceEnabled = boIm                                                          // D2
         p.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
                 if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {         // LV3
@@ -147,6 +159,7 @@ object TrinhPhatGoc {
                     try {
                         p.setMediaSource(nguon(ph)); p.prepare()
                         if (canBangBat) canBang(true)
+                        apTangAm()
                         if (batDauMs > 0) p.seekTo(batDauMs)
                         p.playWhenReady = true
                         doNet = ph.doNet; caoDangPhat = ph.cao; live = ph.hls != null
@@ -232,7 +245,10 @@ object TrinhPhatGoc {
             val p = player ?: return
             if (!co || android.os.Build.VERSION.SDK_INT < 28) return
             val cfg = android.media.audiofx.DynamicsProcessing.Config.Builder(
-                android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, true, 1, false, 0, true).build()
+                android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, 4, true, 1, false, 0, true).build()
+            // D4: lọc tiếng trầm (nhạc nền, ù), nâng dải giọng nói
+            for ((i, b) in listOf(150f to -6f, 1000f to 0f, 4000f to 5f, 20000f to 0f).withIndex())
+                cfg.setPreEqBandAllChannelsTo(i, android.media.audiofx.DynamicsProcessing.EqBand(true, b.first, b.second))
             val mbc = cfg.getMbcBandByChannelIndex(0, 0)
             mbc.isEnabled = true; mbc.threshold = -32f; mbc.ratio = 3.5f; mbc.attackTime = 5f; mbc.releaseTime = 120f; mbc.postGain = 9f
             cfg.setMbcBandAllChannelsTo(0, mbc)
@@ -260,7 +276,35 @@ object TrinhPhatGoc {
     }
     private var amGoc = 1f       // âm lượng người dùng chọn cho tiếng video
     private var heSo = 1f        // 1.6.7: hệ số hạ tiếng gốc khi giọng lồng tiếng đang nói
-    fun amLuong(phanTram: Int) { amGoc = phanTram.coerceIn(0, 100) / 100f; player?.volume = amGoc * heSo }
+    private var boTo: android.media.audiofx.LoudnessEnhancer? = null
+    private var phanTramAm = 100
+    /** D1: 0–200%. */
+    fun amLuong(phanTram: Int) {
+        phanTramAm = phanTram.coerceIn(0, 200)
+        amGoc = minOf(phanTramAm, 100) / 100f; player?.volume = amGoc * heSo
+        apTangAm()
+    }
+    /** Lợi thêm (millibel) cho phần quá 100%. Tách ra để test. */
+    fun loiTang(phanTram: Int): Int = if (phanTram <= 100) 0 else (2000 * kotlin.math.log10(phanTram.coerceAtMost(200) / 100.0)).toInt()
+    private fun apTangAm() {
+        val p = player ?: return
+        val mb = loiTang(phanTramAm)
+        try {
+            if (mb == 0) { boTo?.enabled = false; return }
+            val b = boTo ?: android.media.audiofx.LoudnessEnhancer(p.audioSessionId).also { boTo = it }
+            b.setTargetGain(mb); b.enabled = true
+        } catch (e: Throwable) { NhatKy.loi("Tăng âm lượng quá 100%", e) }
+    }
+    /** D2 */
+    private var boIm = false
+    fun boQuaIm(co: Boolean) { boIm = co; player?.skipSilenceEnabled = co; NhatKy.tt(if (co) "Bật bỏ qua im lặng" else "Tắt bỏ qua im lặng") }
+    /** D3 */
+    fun lechTieng(ms: Int) { LechTieng.dat(ms); NhatKy.tt("Lệch tiếng ${ms}ms") }
+    /** D5 */
+    fun chup(ctx: Context, xong: (Map<String, Any?>) -> Unit) {
+        if (nen || tuNen) { xong(mapOf("loi" to "chuaCoHinh")); return }
+        ChupKhung.chup(ctx, be?.surface, rong, cao, id, player?.currentPosition ?: 0) { m -> chinh.post { xong(m) } }
+    }
     fun heSoGoc(f: Float) { heSo = f.coerceIn(0f, 1f); player?.volume = amGoc * heSo }
 
     /** P5: bật/tắt phát nền không hình. */

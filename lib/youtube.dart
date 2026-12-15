@@ -654,10 +654,13 @@ class NguonThem {
     }
   }
 
-  static Future<void> chiaSe(VideoYt v) async {
-    HopDen.thaoTac('Chia sẻ ${v.id}');
+  /// 1.8.0: link xem từ đúng giây [giay] (0 = từ đầu).
+  static String link(VideoYt v, {int giay = 0}) => 'https://youtu.be/${v.id}${giay > 0 ? '?t=$giay' : ''}';
+
+  static Future<void> chiaSe(VideoYt v, {int giay = 0}) async {
+    HopDen.thaoTac('Chia sẻ ${v.id}${giay > 0 ? ' từ ${giay}s' : ''}');
     try {
-      await DongCo.kenh.invokeMethod('chiaSe', {'chu': '${v.ten.isEmpty ? '' : '${v.ten}\n'}https://youtu.be/${v.id}'});
+      await DongCo.kenh.invokeMethod('chiaSe', {'chu': '${v.ten.isEmpty ? '' : '${v.ten}\n'}${link(v, giay: giay)}'});
     } catch (e) {
       HopDen.loi('Chia sẻ: $e');
     }

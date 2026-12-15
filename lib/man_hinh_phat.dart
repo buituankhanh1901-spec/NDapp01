@@ -27,6 +27,7 @@
 //  M16 chế độ học: ẩn tiếng Việt, che một từ tiếng Anh dài nhất; nút mắt để xem từng câu
 //  M17 lượt thích / không thích (Return YouTube Dislike) dưới tên kênh; lỗi → không hiện
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,6 +52,7 @@ import 'trang_k.dart' show MauK;
 import 'man_hinh_youtube.dart' show chuDeToi;
 
 part 'man_hinh_phat_k.dart';
+part 'man_hinh_phat_dot1.dart';
 
 class ManHinhPhat extends StatefulWidget {
   final PhuDeVideo pd;
@@ -87,6 +89,14 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   bool _vuaNgang = false; // lần vẽ gần nhất là màn ngang (điện thoại xoay)
   bool _haiDong = false; // M3
   bool _hienNut = true;
+  // 1.8.0 đợt 1
+  bool _chop = false; // chớp trắng khi chụp khung hình
+  double _pdNang = 0; // phụ đề trên video (xem ngang): đã kéo lên bao nhiêu px so với chỗ mặc định
+  bool _keoPd = false;
+  double _pdNangLuc = 0;
+  int _nhay = 0; // vừa vuốt nhảy câu: -1 câu trước, 1 câu sau (hiện giờ của câu giữa màn)
+  Timer? _nhayHen;
+  static bool _daHoi4g = false;
   Timer? _anNut;
   Timer? _ghiLs;
   final _pp = PhienPhat.ban;
@@ -191,7 +201,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     setState(() {
       _apBanDich(b);
       if (doiDs) _khoa.clear();
-      _i = cauDangNoi(_ds, _ms);
+      _i = cauDangNoi(_ds, _msPd);
     });
     if (doiDs) WidgetsBinding.instance.addPostFrameCallback((_) => _theoCau());
   }
@@ -220,7 +230,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     _pp.addListener(_doiPhien);
     _nghe.add(_pp.suKien.listen(_suKienPhien));
     _napThongTin();
-    _i = cauDangNoi(_ds, _ms);
+    _i = cauDangNoi(_ds, _msPd);
     HopDen.ghi('TT',
         'Mở trình phát ${_pd.id} từ ${gioPhut(widget.batDauMs)}, ${_ds.length} câu');
     _nghe.add(_khung.viTriMs.listen(_doiViTri));
@@ -385,7 +395,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
       if (r.loi.isEmpty || r.doan.isNotEmpty) {
         _pd = r;
         if (_db.cua(_pd.id) == null || _vi.isEmpty) _apBanDich(_db.cua(_pd.id));
-        _i = cauDangNoi(_ds, _ms);
+        _i = cauDangNoi(_ds, _msPd);
       } else {
         _pd = PhuDeVideo(id: _pd.id, ten: _pd.ten, loi: r.loi, lyDo: r.lyDo);
       }
@@ -854,13 +864,16 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     try {
       final p = await SharedPreferences.getInstance();
       final k = KieuPhat.tu(p.getString('kieuPhat'));
-      final am = (p.getDouble('amLuongVideo') ?? 100).clamp(0.0, 100.0);
+      final am = (p.getDouble('amLuongVideo') ?? 100).clamp(0.0, 200.0);
       final hai = p.getBool('phuDeHaiDong') ?? false;
+      final nang = p.getDouble('pdNangNgang') ?? 0;
       if (!mounted) return;
       setState(() {
         _haiDong = hai;
         _kieu = k; // 1.7.3.2: nhớ kiểu đã chọn
         _amLuong = am;
+        _pdNang = nang;
+        _pdNangLuc = nang;
       });
       _khung.datAmLuong(am.round());
       HopDen.ghi('TT', 'Kiểu phát ${k.name}, tiếng video ${am.round()}%');
@@ -906,10 +919,11 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     }
     if (!_daBaoChay && ms > 0) {
       _daBaoChay = true;
+      _hoi4g();
       HopDen.ghi('TT',
           'Trình phát chạy sau ${DateTime.now().difference(_moLuc).inMilliseconds}ms');
     }
-    final i = cauDangNoi(_ds, ms);
+    final i = cauDangNoi(_ds, ms - _pp.lechPd);
     if (!mounted) return;
     if (i != _i) {
       setState(() {
@@ -927,7 +941,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   /// Kiểu B: giờ mới có sang đoạn phụ đề khác không (chỉ vẽ lại khi cần).
   bool _doanDoi(int ms) {
     final ds = _doanHien;
-    return doanDangNoi(ds, ms) != doanDangNoi(ds, _ms);
+    return doanDangNoi(ds, ms - _pp.lechPd) != doanDangNoi(ds, _msPd);
   }
 
   /// L1: tự cuộn danh sách theo câu đang nói, trừ khi người dùng vừa tự cuộn.
@@ -958,11 +972,11 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     if (i < 0 || i >= _ds.length) return;
     HopDen.thaoTac('Tua ($vi) ${gioPhut(_ms)} → ${gioPhut(_ds[i].bd)}');
     _tuCuonLuc = DateTime.fromMillisecondsSinceEpoch(0);
-    _khung.tuaToi(_ds[i].bd);
+    _khung.tuaToi(_ds[i].bd + _pp.lechPd);
     _db.uuTien(_pd.id, _ds[i].bd); // đang dịch ở nền → dịch chỗ vừa tua trước
     setState(() {
       _i = i;
-      _ms = _ds[i].bd;
+      _ms = _ds[i].bd + _pp.lechPd;
     });
     _theoCau();
   }
@@ -1295,6 +1309,13 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                         },
                       ),
                     ),
+                    SwitchListTile(
+                      key: const Key('ccNhoToc'),
+                      contentPadding: const EdgeInsets.only(left: 58, right: 16),
+                      title: const Text(Chu.nhoChoVideo, style: TextStyle(fontSize: 14.5, color: MauRap.chuPhu)),
+                      value: _pp.nhoTocVideo,
+                      onChanged: (b) => _pp.datNhoToc(b),
+                    ),
                     tieuDe(Icons.bedtime_outlined, Chu.henGioTat),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(58, 0, 16, 4),
@@ -1325,6 +1346,20 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                       subtitle: const Text(Chu.tuPhatTiepPhu),
                       value: _pp.tuPhatTiep,
                       onChanged: (b) => _pp.datTuPhatTiep(b),
+                    ),
+                    SwitchListTile(
+                      key: const Key('ccBoIm'),
+                      secondary: const Icon(Icons.fast_forward_outlined),
+                      title: const Text(Chu.boQuaIm),
+                      value: _pp.boIm,
+                      onChanged: (b) => _pp.datBoIm(b),
+                    ),
+                    ListTile(
+                      key: const Key('ccChinhLech'),
+                      leading: const Icon(Icons.sync_alt),
+                      title: const Text(Chu.chinhLech),
+                      trailing: Text(_tomTatLech(), style: TextStyle(fontSize: 14, color: _pp.lechPd != 0 || _pp.lechAm != 0 ? MauK.tim : MauRap.chuPhu, fontWeight: _pp.lechPd != 0 || _pp.lechAm != 0 ? FontWeight.w600 : FontWeight.w400)),
+                      onTap: _moChinhLech,
                     ),
                     SwitchListTile(
                       key: const Key('ccCanBang'),
@@ -1476,6 +1511,16 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _thanhAmLuong(datLai), // 1.8.0: tới 200%
+              SwitchListTile(
+                key: const Key('ccNgheRo'),
+                contentPadding: const EdgeInsets.only(left: 4),
+                secondary: const Icon(Icons.record_voice_over_outlined, color: MauRap.chuPhu),
+                title: const Text(Chu.canBang, style: TextStyle(color: MauRap.chu)),
+                value: _pp.canBang,
+                onChanged: (b) => _pp.datCanBang(b),
+              ),
+              const Divider(color: MauRap.vien, height: 12),
               SwitchListTile(
                 key: const Key('ccLongTiengBang'),
                 contentPadding: const EdgeInsets.only(left: 4),
@@ -1487,10 +1532,6 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
               _thanhTruot('tocGiong', Chu.tocGiong, '${_pp.tocGiong.toStringAsFixed(2).replaceAll('.', ',')}×', _pp.tocGiong, 0.8, 1.2, 8, (v) => _pp.datGiongLt(toc: v)),
               _thanhTruot('amGiong', Chu.amGiong, '${(_pp.amGiong * 100).round()}%', _pp.amGiong, 0, 1, 20, (v) => _pp.datGiongLt(am: v)),
               _thanhTruot('gocKhiNoi', Chu.gocKhiNoi, '${(_pp.gocKhiNoi * 100).round()}%', _pp.gocKhiNoi, 0, 0.6, 12, (v) => _pp.datGiongLt(goc: v)),
-              _thanhTruot('amLuongVideo', Chu.gocLucIm, '${_amLuong.round()}%', _amLuong / 100, 0, 1, 20, (v) {
-                setState(() => _amLuong = v * 100);
-                _khung.datAmLuong((v * 100).round());
-              }, xong: (v) => _luuAmLuong(v * 100)),
               const Divider(color: MauRap.vien, height: 20),
               Align(alignment: Alignment.centerLeft, child: Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 2),
@@ -1708,6 +1749,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         Positioned(left: 0, top: 0, child: IconButton(key: const Key('nutThuXuong'), tooltip: Chu.kThuNhoTrongApp, color: Colors.white, icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 28),
             onPressed: () { HopDen.thaoTac('Bấm mũi tên xuống → thu nhỏ'); Navigator.of(context).maybePop(); })),
         Positioned(left: 0, top: 44, child: _nutKhoa()),
+        Positioned(right: 88, top: 0, child: _nutChup()),
         Positioned(right: 44, bottom: 8, child: _nutCC()),
         Positioned.fill(
             child: IgnorePointer(
@@ -1752,6 +1794,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                     key: const Key('thoiGianDoc'),
                     style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()], shadows: [Shadow(blurRadius: 4)])))),
       ],
+      if (_chop) _lopChop(),
     ]);
   }
 
@@ -1842,6 +1885,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
               : Colors.white,
           icon: const Icon(Icons.translate),
           onPressed: _bamDich),
+      _nutChup(),
       _nutCC(),
       _nutBanhRang(),
       _nutKhoa(),
@@ -1890,12 +1934,14 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
               _lopVuotVa2x()
             ])),
         AnimatedPositioned(
-          duration: const Duration(milliseconds: 200),
+          duration: Duration(milliseconds: _keoPd ? 0 : 200),
           left: le.left + 90,
           right: le.right + 90,
-          bottom: _hienNut ? 96 : 24,
-          child: IgnorePointer(child: _phuDeTren(co: 21)),
+          bottom: (_hienNut ? 96 : 24) + _pdNang,
+          child: _cuChiPhuDe(_phuDeTren(co: 21)), // 1.8.0: giữ rồi kéo lên xuống, vuốt ngang nhảy câu
         ),
+        if (_nhay != 0) Center(child: IgnorePointer(child: _nhanNhay())),
+        if (_chop) _lopChop(),
         if (_hienNut) ...[
           Positioned(
             left: 0,

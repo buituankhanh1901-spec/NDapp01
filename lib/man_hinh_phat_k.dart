@@ -154,7 +154,7 @@ extension _TrangXemK on _ManHinhPhatState {
         _nutK(Chu.amThanh, Icons.tune, _moAmLuong, khoa: 'nutAmLuongK'),
         _nutTaiK(),
         _nutK(Chu.kLuu, Icons.bookmark_border, () => moBangLuu(context, _video), khoa: 'nutLuuK'),
-        _nutK(Chu.kChiaSe, Icons.share_outlined, () => NguonThem.chiaSe(_video), khoa: 'nutChiaSeK'),
+        _nutK(Chu.kChiaSe, Icons.share_outlined, _moChiaSe, khoa: 'nutChiaSeK'),
         if (t != null) _nutK(Chu.nutPhatNen, Icons.headphones_outlined, _bamPhatNen, bat: t.nen, khoa: 'nutPhatNen'),
         if (t != null) _nutK(Chu.nutThuNho, Icons.picture_in_picture_alt_outlined, _bamThuNho, khoa: 'nutThuNho'),
         if (_ds.isNotEmpty) _nutK(Chu.cacCau, Icons.format_list_bulleted, _moBangCauK, khoa: 'nutBangCau'),
@@ -794,13 +794,13 @@ extension _TrangXemK on _ManHinhPhatState {
         child: PhuDeTruot(
           key: const Key('phuDeTruot'),
           ds: _doanHien,
-          ms: _ms,
+          ms: _msPd,
           dangLong: _pp.longTieng && _pp.ltTT['dangDoc'] == true,
           bamDoan: (d) {
             HopDen.thaoTac('Chạm đoạn phụ đề → tua ${gioPhut(d.bd)}');
-            _khung.tuaToi(d.bd);
+            _khung.tuaToi(d.bd + _pp.lechPd);
             _db.uuTien(_pd.id, d.bd);
-            _datK(() => _ms = d.bd);
+            _datK(() => _ms = d.bd + _pp.lechPd);
           },
           giuDoan: (d) => _giuCau(d.cau),
         ),

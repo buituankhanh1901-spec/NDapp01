@@ -228,6 +228,16 @@ class MainActivity : FlutterActivity() {
                             try { startActivity(i); "trinhDuyet" } catch (e: Throwable) { NhatKy.loi("Mở YouTube", e); "loi" } }
                         NhatKy.tt("Mở trên YouTube: $u → $ok"); r.success(ok)
                     }
+                    // 1.8.0 đợt 1
+                    "pgBoIm" -> { TrinhPhatGoc.boQuaIm(call.argument<Boolean>("co") == true); r.success(null) }
+                    "pgLechTieng" -> { TrinhPhatGoc.lechTieng(call.argument<Number>("ms")?.toInt() ?: 0); r.success(null) }
+                    "pgChup" -> TrinhPhatGoc.chup(this) { m -> r.success(m) }
+                    "anhXem" -> { ChupKhung.xem(this, call.argument("uri") ?: ""); r.success(null) }
+                    "anhChiaSe" -> { ChupKhung.chiaSe(this, call.argument("uri") ?: ""); r.success(null) }
+                    "mangDiDong" -> r.success(try {
+                        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                        cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true
+                    } catch (_: Throwable) { false })
                     "pgCanBang" -> { TrinhPhatGoc.canBang(call.argument<Boolean>("co") ?: false); r.success(null) }
                     "pgTocDo" -> { TrinhPhatGoc.tocDo((call.argument<Number>("tocDo") ?: 1).toFloat()); r.success(null) }
                     "pgMo" -> {

@@ -51,6 +51,18 @@ class PhienPhat extends ChangeNotifier {
   bool phuDeBat = true;
   bool canBang = false; // 1.6.6.1: cân bằng tiếng nói
   bool hocTap = false; // 1.6.6.1: chế độ học (ẩn tiếng Việt, che một từ tiếng Anh)
+  // 1.8.0 đợt 1 (mẫu RQYo1AwCkEXRzQHBfG9F5x)
+  //  Đ1 bỏ qua đoạn im lặng — nhớ lâu
+  //  Đ2 lệch tiếng (ms, + = tiếng chậm lại) — nhớ lâu (thường do tai nghe Bluetooth)
+  //  Đ3 lệch phụ đề (ms, + = phụ đề chậm lại) — riêng từng video, chỉ trong lần mở app này
+  //  Đ4 nhớ tốc độ riêng cho từng video (tối đa 200 video); video không nhớ → dùng tốc độ chung như cũ
+  bool boIm = false;
+  int lechAm = 0;
+  final Map<String, int> _lechPd = {};
+  int get lechPd => _lechPd[id] ?? 0;
+  double _tocChung = 1;
+  Map<String, double> tocRieng = {};
+  bool get nhoTocVideo => tocRieng.containsKey(id);
   // hẹn giờ: 0 = tắt, -1 = hết video, > 0 = số phút
   int henGio = 0;
   DateTime? _henLuc;
@@ -89,6 +101,10 @@ class PhienPhat extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       tocDo = p.getDouble('tocDoPhat') ?? 1;
+      _tocChung = tocDo;
+      boIm = p.getBool('boIm') ?? false;
+      lechAm = p.getInt('lechAm') ?? 0;
+      tocRieng = docTocRieng(p.getString('tocRieng'));
       phuDeBat = p.getBool('phuDeBat') ?? true;
       canBang = p.getBool('canBang') ?? false;
       hocTap = p.getBool('hocTap') ?? false;
@@ -127,8 +143,13 @@ class PhienPhat extends ChangeNotifier {
     final kk = tao(v.id, batDauMs);
     khung = kk;
     final t = them;
+    tocDo = tocRieng[v.id] ?? _tocChung; // Đ4
     if (t != null && tocDo != 1) t.tocDo(tocDo);
     if (t != null && canBang) _guiCanBang(true);
+    if (t != null) {
+      DongCoKenh.goi('pgBoIm', {'co': boIm});
+      DongCoKenh.goi('pgLechTieng', {'ms': lechAm});
+    }
     _nghe = kk.viTriMs.listen(_doiViTri);
     _daBaoHet = false;
     lienQuan = const [];
@@ -387,8 +408,63 @@ class PhienPhat extends ChangeNotifier {
     HopDen.thaoTac('Tốc độ ${t}x');
     _bao();
     try {
-      await (await SharedPreferences.getInstance()).setDouble('tocDoPhat', t);
+      final p = await SharedPreferences.getInstance();
+      if (nhoTocVideo) {
+        tocRieng[id] = t; // Đ4
+        await p.setString('tocRieng', vietTocRieng(tocRieng));
+      } else {
+        _tocChung = t;
+        await p.setDouble('tocDoPhat', t);
+      }
     } catch (_) {}
+  }
+
+  /// Đ4: bật = nhớ tốc độ đang dùng cho video này; tắt = về tốc độ chung.
+  Future<void> datNhoToc(bool bat) async {
+    if (id.isEmpty) return;
+    HopDen.thaoTac(bat ? 'Nhớ tốc độ ${tocDo}x cho $id' : 'Bỏ nhớ tốc độ cho $id');
+    if (bat) {
+      tocRieng.remove(id);
+      tocRieng[id] = tocDo; // đưa xuống cuối (mới nhất)
+      while (tocRieng.length > 200) {
+        tocRieng.remove(tocRieng.keys.first);
+      }
+    } else {
+      tocRieng.remove(id);
+      tocDo = _tocChung;
+      them?.tocDo(tocDo);
+    }
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setString('tocRieng', vietTocRieng(tocRieng));
+    } catch (_) {}
+  }
+
+  Future<void> datBoIm(bool bat) async {
+    boIm = bat;
+    DongCoKenh.goi('pgBoIm', {'co': bat});
+    HopDen.thaoTac(bat ? 'Bật bỏ qua im lặng' : 'Tắt bỏ qua im lặng');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('boIm', bat);
+    } catch (_) {}
+  }
+
+  Future<void> datLechAm(int ms) async {
+    lechAm = ms.clamp(-2000, 2000);
+    DongCoKenh.goi('pgLechTieng', {'ms': lechAm});
+    HopDen.thaoTac('Lệch tiếng ${lechAm}ms');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setInt('lechAm', lechAm);
+    } catch (_) {}
+  }
+
+  void datLechPd(int ms) {
+    if (id.isEmpty) return;
+    _lechPd[id] = ms.clamp(-30000, 30000);
+    HopDen.thaoTac('Lệch phụ đề ${_lechPd[id]}ms ($id)');
+    _bao();
   }
 
   Future<void> datPhuDe(bool bat) async {
@@ -478,6 +554,11 @@ class PhienPhat extends ChangeNotifier {
     _hen?.cancel();
     henGio = 0;
     tocDo = 1;
+    _tocChung = 1;
+    tocRieng = {};
+    _lechPd.clear();
+    boIm = false;
+    lechAm = 0;
     phuDeBat = true;
     canBang = false;
     hocTap = false;
@@ -519,3 +600,17 @@ List<String> vongGiongLt(String chon, int soMay, bool tuDong) {
   if (may.isNotEmpty) kq.add(may.first);
   return kq;
 }
+
+/// Đ4: "id=1.25;id2=0.75" (thứ tự = cũ → mới).
+Map<String, double> docTocRieng(String? s) {
+  final m = <String, double>{};
+  for (final p in (s ?? '').split(';')) {
+    final i = p.lastIndexOf('=');
+    if (i <= 0) continue;
+    final v = double.tryParse(p.substring(i + 1));
+    if (v != null && v >= 0.25 && v <= 3) m[p.substring(0, i)] = v;
+  }
+  return m;
+}
+
+String vietTocRieng(Map<String, double> m) => [for (final e in m.entries) '${e.key}=${e.value}'].join(';');

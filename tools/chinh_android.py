@@ -16,6 +16,7 @@ MA_APP = 'com.nghedich01.nghe_dich_01'
 
 QUYEN = [
     'android.permission.INTERNET',
+    'android.permission.ACCESS_NETWORK_STATE',   # 1.8.0: hỏi khi đang dùng 4G
     'android.permission.RECORD_AUDIO',
     'android.permission.SYSTEM_ALERT_WINDOW',
     'android.permission.FOREGROUND_SERVICE',
