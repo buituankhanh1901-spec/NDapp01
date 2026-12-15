@@ -57,6 +57,9 @@ class PhienPhat extends ChangeNotifier {
   //  Đ3 lệch phụ đề (ms, + = phụ đề chậm lại) — riêng từng video, chỉ trong lần mở app này
   //  Đ4 nhớ tốc độ riêng cho từng video (tối đa 200 video); video không nhớ → dùng tốc độ chung như cũ
   bool boIm = false;
+  // 1.9.0: cách giải mã (tu | cung | mem), ưu tiên HDR — nhớ lâu
+  String giaiMa = 'tu';
+  bool uuTienHdr = true;
   int lechAm = 0;
   final Map<String, int> _lechPd = {};
   int get lechPd => _lechPd[id] ?? 0;
@@ -103,6 +106,8 @@ class PhienPhat extends ChangeNotifier {
       tocDo = p.getDouble('tocDoPhat') ?? 1;
       _tocChung = tocDo;
       boIm = p.getBool('boIm') ?? false;
+      giaiMa = p.getString('giaiMa') ?? 'tu';
+      uuTienHdr = p.getBool('uuTienHdr') ?? true;
       lechAm = p.getInt('lechAm') ?? 0;
       tocRieng = docTocRieng(p.getString('tocRieng'));
       phuDeBat = p.getBool('phuDeBat') ?? true;
@@ -147,6 +152,8 @@ class PhienPhat extends ChangeNotifier {
     if (t != null && tocDo != 1) t.tocDo(tocDo);
     if (t != null && canBang) _guiCanBang(true);
     if (t != null) {
+      DongCoKenh.goi('pgGiaiMa', {'che': giaiMa, 'napLai': false});
+      DongCoKenh.goi('pgUuTienHdr', {'co': uuTienHdr});
       DongCoKenh.goi('pgBoIm', {'co': boIm});
       DongCoKenh.goi('pgLechTieng', {'ms': lechAm});
     }
@@ -440,6 +447,26 @@ class PhienPhat extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> datGiaiMa(String che) async {
+    giaiMa = che;
+    DongCoKenh.goi('pgGiaiMa', {'che': che});
+    HopDen.thaoTac('Giải mã: $che');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setString('giaiMa', che);
+    } catch (_) {}
+  }
+
+  Future<void> datUuTienHdr(bool bat) async {
+    uuTienHdr = bat;
+    DongCoKenh.goi('pgUuTienHdr', {'co': bat});
+    HopDen.thaoTac(bat ? 'Bật ưu tiên HDR' : 'Tắt ưu tiên HDR');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('uuTienHdr', bat);
+    } catch (_) {}
+  }
+
   Future<void> datBoIm(bool bat) async {
     boIm = bat;
     DongCoKenh.goi('pgBoIm', {'co': bat});
@@ -559,6 +586,8 @@ class PhienPhat extends ChangeNotifier {
     _lechPd.clear();
     boIm = false;
     lechAm = 0;
+    giaiMa = 'tu';
+    uuTienHdr = true;
     phuDeBat = true;
     canBang = false;
     hocTap = false;

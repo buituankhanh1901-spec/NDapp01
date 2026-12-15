@@ -29,6 +29,10 @@ package com.dichsongngu.dich_song_ngu
 //  D3 chỉnh lệch tiếng: bộ xử lý LechTieng nằm trong đường tiếng (xem LechTieng.kt)
 //  D4 nghe rõ lời thoại = cân bằng tiếng nói cũ + lọc bớt tiếng trầm, nâng dải giọng nói 1–4 kHz
 //  D5 chụp khung hình từ bề mặt vẽ (ChupKhung.kt)
+// 1.9.0:
+//  G1 chọn cách giải mã: Tự động / Phần cứng (ưu tiên chip giải mã) / Phần mềm (chỉ bộ giải mã phần mềm của Android); đổi → nạp lại đúng chỗ
+//  G2 khả năng của máy: màn hình HDR10 / HLG / HDR10+ / Dolby Vision, tiếng Dolby (E-AC3, Atmos), DTS
+//  G3 phát file (trong máy, Drive, ổ mạng, Riêng tư) bằng mã tep_ → cùng màn phát, cùng nút
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -88,6 +92,16 @@ object TrinhPhatGoc {
                 override fun buildAudioSink(c: Context, f: Boolean, pp: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                     androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c).setEnableFloatOutput(f).setEnableAudioTrackPlaybackParams(pp)
                         .setAudioProcessors(arrayOf(LechTieng)).build()
+            }.apply {
+                setEnableDecoderFallback(true)
+                setMediaCodecSelector { mime, an, ngam ->                                            // G1
+                    val ds = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mime, an, ngam)
+                    when (giaiMa) {
+                        "cung" -> ds.sortedBy { if (it.hardwareAccelerated) 0 else 1 }
+                        "mem" -> ds.filter { it.softwareOnly }.ifEmpty { ds }
+                        else -> ds
+                    }
+                }
             })
             .build()
         p.skipSilenceEnabled = boIm                                                          // D2
@@ -105,6 +119,9 @@ object TrinhPhatGoc {
                 if (lyDo == Player.DISCONTINUITY_REASON_SEEK || lyDo == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) LongTieng.baoTua()   // L21
             }
             override fun onIsPlayingChanged(dangChay: Boolean) { doiChay?.invoke(dangChay) }    // A4
+            override fun onTracksChanged(tr: androidx.media3.common.Tracks) {
+                boGiai = tr.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it).codecs } } ?: ""
+            }
             override fun onVideoSizeChanged(v: VideoSize) {
                 if (v.width > 0 && v.height > 0) { rong = v.width; cao = v.height; be?.setSize(v.width, v.height) }
             }
@@ -124,6 +141,9 @@ object TrinhPhatGoc {
             })
         if (mo != null) b.setSessionActivity(PendingIntent.getActivity(ctx, 7, mo, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         phien = b.build()
+        p.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(e: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, ten: String, a: Long, b: Long) { tenGiai = ten; NhatKy.tt("Giải mã hình: $ten") }
+        })
         player = p
         return p
     }
@@ -162,7 +182,7 @@ object TrinhPhatGoc {
                         apTangAm()
                         if (batDauMs > 0) p.seekTo(batDauMs)
                         p.playWhenReady = true
-                        doNet = ph.doNet; caoDangPhat = ph.cao; live = ph.hls != null
+                        doNet = ph.doNet; caoDangPhat = ph.cao; live = ph.hls != null; phatCuoi = ph
                         NhatKy.tt("Phát $vid sau ${System.currentTimeMillis() - t0}ms: ${ph.moTa()}")
                         xong(mapOf("ok" to true, "ten" to ph.ten, "kenh" to ph.kenh, "giay" to ph.giay, "doNet" to ph.doNet, "cao" to ph.cao, "live" to live, "hls" to (ph.hls ?: "")))
                     } catch (e: Throwable) { loi = e.javaClass.simpleName + " " + (e.message ?: ""); NhatKy.loi("Dựng nguồn phát $vid", e); xong(mapOf("ok" to false, "loi" to loi)) }
@@ -171,6 +191,63 @@ object TrinhPhatGoc {
                     NhatKy.loi("Lấy luồng $vid", e)
                     xong(mapOf("ok" to false, "loi" to loi))
                 })
+            }
+        }.start()
+    }
+
+    // ---------- 1.9.0 ----------
+    @Volatile var giaiMa = "tu"; private set
+    @Volatile private var tenGiai = ""
+    @Volatile private var boGiai = ""
+    @Volatile var phatCuoi: NguonYoutube.Phat? = null; private set
+
+    /** G1: đổi cách giải mã → nạp lại bộ giải mã, phát tiếp đúng chỗ. */
+    fun doiGiaiMa(che: String, napLai: Boolean = true) {
+        if (che == giaiMa && napLai) return
+        giaiMa = che; NhatKy.tt("Cách giải mã: $che")
+        if (!napLai) return
+        val p = player ?: return
+        if (p.mediaItemCount == 0) return
+        val vt = p.currentPosition; val chay = p.playWhenReady
+        p.stop(); p.prepare(); p.seekTo(vt); p.playWhenReady = chay
+    }
+
+    /** G2 */
+    fun khaNang(ctx: Context): Map<String, Any?> {
+        val kq = HashMap<String, Any?>()
+        try {
+            val d = (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            @Suppress("DEPRECATION") val loai = d?.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)
+            kq["hdr10"] = 2 in loai; kq["hlg"] = 3 in loai; kq["hdr10p"] = 4 in loai; kq["dv"] = 1 in loai
+        } catch (_: Throwable) {}
+        val ten = try { android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).codecInfos.filter { !it.isEncoder }.flatMap { it.supportedTypes.toList() }.map { it.lowercase() }.toSet() } catch (_: Throwable) { emptySet() }
+        kq["dvGiai"] = "video/dolby-vision" in ten
+        kq["dolby"] = "audio/eac3" in ten || "audio/ac3" in ten
+        kq["atmos"] = "audio/eac3-joc" in ten || "audio/ac4" in ten
+        kq["dts"] = ten.any { it.startsWith("audio/vnd.dts") }
+        return kq
+    }
+
+    /** G3: mở file theo mã tep_. */
+    fun moTepPhat(ctx: Context, id: String, batDauMs: Long, xong: (Map<String, Any?>) -> Unit) {
+        val t = KhoTep.lay(ctx, id) ?: return xong(mapOf("ok" to false, "loi" to "khongThayFile"))
+        val p = tao(ctx)
+        ++luotMo
+        p.stop(); p.clearMediaItems(); loi = ""; this.id = id; rong = 0; cao = 0; live = false; phatCuoi = null
+        batDichVu(ctx)
+        Thread {
+            val link = try { KhoTep.linkPhat(ctx, t) } catch (e: Throwable) { null }
+            chinh.post {
+                if (link == null) { xong(mapOf("ok" to false, "loi" to "khongMoDuoc")); return@post }
+                try {
+                    val md = MediaMetadata.Builder().setTitle(t.ten).setArtist(t.nhan).build()
+                    p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(link)).setMediaId(id).setMediaMetadata(md).build())
+                    p.prepare(); if (canBangBat) canBang(true); apTangAm()
+                    if (batDauMs > 0) p.seekTo(batDauMs); p.playWhenReady = true
+                    doNet = emptyList(); caoDangPhat = 0
+                    NhatKy.tt("Phát file ${t.nhan}")
+                    xong(mapOf("ok" to true, "ten" to t.ten, "kenh" to t.nhan, "giay" to 0L, "doNet" to emptyList<Int>(), "cao" to 0, "live" to false, "hls" to ""))
+                } catch (e: Throwable) { NhatKy.loi("Phát file", e); xong(mapOf("ok" to false, "loi" to (e.message ?: "loi"))) }
             }
         }.start()
     }
@@ -209,7 +286,8 @@ object TrinhPhatGoc {
         val p = player ?: return mapOf("ms" to 0, "chay" to false, "loi" to loi)
         return mapOf("id" to id, "ms" to p.currentPosition, "tong" to p.duration.coerceAtLeast(0), "chay" to p.isPlaying,
             "dem" to (p.playbackState == Player.STATE_BUFFERING), "het" to (p.playbackState == Player.STATE_ENDED),
-            "rong" to rong, "cao" to cao, "loi" to loi, "nen" to nen, "tuNen" to tuNen, "doNet" to doNet, "caoPhat" to caoDangPhat) + trangThaiLive(p)
+            "rong" to rong, "cao" to cao, "loi" to loi, "nen" to nen, "tuNen" to tuNen, "doNet" to doNet, "caoPhat" to caoDangPhat,
+            "giaiMa" to tenGiai, "maHinh" to boGiai) + trangThaiLive(p)
     }
 
     /** LV2: giờ thật đang chiếu + đang chậm bao nhiêu (chỉ khi live). */

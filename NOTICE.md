@@ -41,3 +41,9 @@ Groq, Google Gemini, Mistral, OpenRouter, DeepSeek, OpenAI, Anthropic, ElevenLab
   (https://github.com/TeamNewPipe/NewPipe, thư mục app/src/main/java/org/schabi/newpipe/util/potoken và
   app/src/main/assets/po_token.html, commit f707a68), giấy phép GPL-3.0.
 - `third_party/youtube_player_android/`: bản sao có sửa của youtube_player_android 0.1.2 (BSD-3), xem SUA_DOI.md trong thư mục đó.
+
+## Thư viện thêm ở 1.9.0
+
+- jcifs-ng 2.1.10 (https://github.com/AgNO3/jcifs-ng), giấy phép LGPL-2.1: đọc máy tính, ổ mạng (SMB 2/3).
+  Kéo theo BouncyCastle bcprov (giấy phép MIT) và SLF4J API (giấy phép MIT).
+- Phát lên TV: tự viết giao thức Cast (CASTV2) và DLNA (UPnP AVTransport), không dùng bộ công cụ Cast của Google.

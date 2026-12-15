@@ -27,3 +27,14 @@
 -dontwarn org.jsoup.**
 -dontwarn com.google.re2j.**
 -dontwarn org.slf4j.**
+
+# 1.9.0: ổ mạng (jcifs-ng + BouncyCastle dùng phản chiếu, nhiều lớp tuỳ chọn không có trên Android)
+-keep class jcifs.** { *; }
+-keep class org.bouncycastle.** { *; }
+-dontwarn jcifs.**
+-dontwarn org.bouncycastle.**
+-dontwarn javax.servlet.**
+-dontwarn org.slf4j.**
+-dontwarn com.sun.security.jgss.**
+-dontwarn org.ietf.jgss.**
+-dontwarn javax.naming.**

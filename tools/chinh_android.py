@@ -26,6 +26,10 @@ QUYEN = [
     'android.permission.MODIFY_AUDIO_SETTINGS',
     'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',   # 1.6.5 phát nền
     'android.permission.WAKE_LOCK',
+    'android.permission.USE_BIOMETRIC',            # 1.9.0: Riêng tư mở bằng vân tay
+    'android.permission.CHANGE_WIFI_MULTICAST_STATE',   # 1.9.0: tìm TV (Chromecast, DLNA) trong mạng
+    'android.permission.READ_MEDIA_VIDEO',         # 1.9.0: video trong máy (Android 13+)
+    'android.permission.ACCESS_WIFI_STATE',
 ]
 THU_VIEN = '''
 dependencies {
@@ -39,6 +43,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")   // 1.7.7: xem live
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("androidx.webkit:webkit:1.18.0")   // 1.7.6: đăng nhập Google (bỏ dấu WebView)
+    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")   // 1.9.0: máy tính, ổ mạng (SMB 2/3, LGPL-2.1)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
@@ -92,6 +97,8 @@ def manifest():
     for q in QUYEN:
         if q not in s:
             s = s.replace('<application', f'<uses-permission android:name="{q}"/>\n    <application', 1)
+    if 'READ_EXTERNAL_STORAGE' not in s:   # 1.9.0: video trong máy (Android 12 trở xuống)
+        s = s.replace('<application', '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <application', 1)
     # 1.6.5: dịch vụ phát nền + cho phép cửa sổ nhỏ (Picture-in-Picture)
     if '.PhatNenService' not in s:
         can('<meta-data\n            android:name="flutterEmbedding"' in s, 'không tìm thấy chỗ chèn PhatNenService')
@@ -167,6 +174,8 @@ def gradle():
         s = s.replace('    implementation("androidx.media3:media3-exoplayer-dash:1.11.1")\n', '    implementation("androidx.media3:media3-exoplayer-dash:1.11.1")\n    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")\n', 1)
     if 'NewPipeExtractor' in s and 'androidx.webkit' not in s:   # 1.7.6: bản build đã có danh sách cũ → chèn thêm webkit
         s = s.replace('    implementation("androidx.media3:media3-session:1.11.1")\n', '    implementation("androidx.media3:media3-session:1.11.1")\n    implementation("androidx.webkit:webkit:1.18.0")\n', 1)
+    if 'NewPipeExtractor' in s and 'jcifs-ng' not in s:   # 1.9.0: ổ mạng
+        s = s.replace('    implementation("androidx.webkit:webkit:1.18.0")\n', '    implementation("androidx.webkit:webkit:1.18.0")\n    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")\n', 1)
     if 'NewPipeExtractor' not in s:                      # bản build cũ có danh sách thư viện cũ → thay bằng danh sách mới
         s = re.sub(r'\ndependencies \{[^}]*vosk-android[^}]*\}\n', '\n', s)
         s += THU_VIEN

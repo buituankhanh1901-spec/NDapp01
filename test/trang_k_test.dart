@@ -369,7 +369,7 @@ void main() {
     await t.tap(find.byKey(const Key('theK_3')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('theTaiKhoan')), findsOneWidget); // 1.7.6: ô tài khoản đầu "Của tôi"
-    await t.scrollUntilVisible(find.byKey(const Key('luu_soTay')), 300, scrollable: find.ancestor(of: find.byKey(const Key('theTaiKhoan')), matching: find.byType(Scrollable)).first);
+    await t.scrollUntilVisible(find.byKey(const Key('luu_soTay')), 300, scrollable: find.descendant(of: find.byKey(const Key('dsCuaToi')), matching: find.byType(Scrollable)).first); // 1.9.0: ô Thư viện làm trang dài hơn
     expect(find.byKey(const Key('luu_soTay')), findsOneWidget);
   });
 

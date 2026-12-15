@@ -55,7 +55,8 @@ Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', Stri
     await (tuPhat ? nv.pushReplacement(rl) : nv.push(rl));
     return;
   }
-  final pd = PhienPhat.ban.pd?.id == v.id ? PhienPhat.ban.pd! : PhuDeVideo(id: v.id, ten: v.ten);
+  // 1.9.0: file (mã tep_) không có phụ đề sẵn → bản dịch lưu theo tiếng 'auto' (Whisper tự nhận tiếng)
+  final pd = PhienPhat.ban.pd?.id == v.id ? PhienPhat.ban.pd! : PhuDeVideo(id: v.id, ten: v.ten, ma: v.id.startsWith('tep_') ? 'auto' : '');
   final r = MaterialPageRoute<void>(settings: const RouteSettings(name: 'phat'), builder: (_) => ManHinhPhat(pd: pd, batDauMs: ms, dich: dich, goc: goc, video: v, tuDich: tuDich, cheDo: cheDo));
   final route = ModalRoute.of(context);
   final tuManPhat = (route?.settings.name == 'phat' || route?.settings.name == 'live') && route!.isCurrent;

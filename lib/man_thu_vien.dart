@@ -1,0 +1,786 @@
+// 1.9.0 THƯ VIỆN — màn Trong máy, Trong thư mục, Máy tính & ổ mạng, Riêng tư (mã PIN + vân tay), ô Thư viện ở Của tôi.
+// Mẫu đã duyệt: https://claude.ai/artifact/C6MDLLGJy87WMjX6M71CpN. Bài kiểm tra: test/thu_vien_test.dart.
+// LỖI DỰ KIẾN:
+//  TL1 chưa có quyền đọc video → nút Cho phép; từ chối → vẫn ở màn, bấm lại được
+//  TL2 máy chưa có video → báo trống, không màn trắng
+//  TL3 ổ mạng sai mật khẩu / không kết nối → báo bằng lời, giữ ô nhập để sửa
+//  TL4 mã PIN: lần đầu đặt (nhập 2 lần, phải khớp); sai 5 lần → chờ 30 giây; vân tay chỉ hiện khi máy có
+//  TL5 rời màn Riêng tư → khoá lại
+//  TL6 đang chép vào Riêng tư → thanh tiến độ mini, không cho mở lần nữa
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'chu.dart';
+import 'hop_den.dart';
+import 'man_hinh_video.dart' show gioPhut;
+import 'man_hinh_youtube.dart' show moVideoYt, chuDeToi;
+import 'thu_vien.dart';
+import 'trang_k.dart' show MauK;
+import 'youtube.dart';
+
+/// Đỏ của lỗi / xoá, nhạt hơn MauK.doK một chút để chữ nhỏ đọc rõ trên nền thẻ (4,5:1).
+const _doChu = Color(0xFFFF8A8D);
+
+/// Mở một file bằng trình phát (mã tep_).
+Future<void> moTep(BuildContext context, {required String id, required String ten, required String nhan, String anh = '', int ms = 0, String dich = 'vi'}) {
+  HopDen.thaoTac('Mở file ($nhan)');
+  return moVideoYt(context, VideoYt(id: id, ten: ten, kenh: nhan, anh: anh), goc: 'auto', dich: dich, ms: ms);
+}
+
+Widget _anhNho(String anh, {double rong = 132, String? goc}) => ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: rong,
+        height: rong * 9 / 16,
+        child: Stack(fit: StackFit.expand, children: [
+          const ColoredBox(color: MauK.the2),
+          if (anh.isNotEmpty) Image.network(anh, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          if (goc != null && goc.isNotEmpty)
+            Positioned(
+              right: 5,
+              bottom: 5,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(4)),
+                child: Text(goc, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+              ),
+            ),
+        ]),
+      ),
+    );
+
+Widget _dauMan(BuildContext context, String ten, {List<Widget> phai = const []}) => Padding(
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+      child: SizedBox(
+        height: 56,
+        child: Row(children: [
+          IconButton(tooltip: Chu.quayLai, icon: const Icon(Icons.arrow_back_ios_new, size: 20), onPressed: () => Navigator.of(context).maybePop()),
+          Expanded(child: Text(ten, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+          ...phai,
+        ]),
+      ),
+    );
+
+Widget _dongTep(TepMay t, VoidCallback bam, {Widget? phai}) => InkWell(
+      key: Key('tep_${t.id}'),
+      onTap: bam,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _anhNho(t.anh, goc: t.ms > 0 ? gioPhut(t.ms) : null),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.ten, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.35, color: MauK.chu)),
+              const SizedBox(height: 4),
+              Text([if (t.kt > 0) coTep(t.kt), doNetTep(t.rong, t.cao)].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 12.5, color: MauK.phu)),
+            ]),
+          ),
+          if (phai != null) phai,
+        ]),
+      ),
+    );
+
+/// Ô Thư viện ở đầu Của tôi.
+class OThuVien extends StatefulWidget {
+  final String dich;
+  const OThuVien({super.key, this.dich = 'vi'});
+  @override
+  State<OThuVien> createState() => _OThuVienState();
+}
+
+class _OThuVienState extends State<OThuVien> {
+  int? _soVideo;
+  int _soMay = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _nap();
+  }
+
+  Future<void> _nap() async {
+    final may = await ThuVienApi.dsMay();
+    int? so;
+    if (await ThuVienApi.coQuyen()) so = (await ThuVienApi.thuMuc()).tong;
+    if (mounted) setState(() => (_soMay = may.length, _soVideo = so));
+  }
+
+  Future<void> _di(Widget man) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: chuDeToi(), child: man)));
+    _nap();
+  }
+
+  Future<void> _drive() async {
+    HopDen.thaoTac('Thư viện: chọn file (Drive)');
+    final r = await ThuVienApi.chonTep();
+    if (r != null && mounted) await moTep(context, id: r.id, ten: r.ten, nhan: r.nhan, dich: widget.dich);
+  }
+
+  Widget _o(String khoa, IconData ic, String ten, String phu, VoidCallback bam, {bool tim = false}) => Expanded(
+        child: Material(
+          color: MauK.the,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            key: Key(khoa),
+            borderRadius: BorderRadius.circular(16),
+            onTap: bam,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: MauK.the2, borderRadius: BorderRadius.circular(12)),
+                    child: Icon(ic, size: 22, color: tim ? MauK.tim : MauK.chu)),
+                const SizedBox(height: 10),
+                Text(ten, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: MauK.chu)),
+                const SizedBox(height: 2),
+                Text(phu, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: MauK.phu)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        key: const Key('oThuVien'),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.fromLTRB(0, 12, 0, 8), child: Text(Chu.thuVien, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+          Row(children: [
+            _o('oTrongMay', Icons.smartphone, Chu.trongMay, _soVideo == null ? Chu.choPhep : '$_soVideo video', () => _di(ManTrongMay(dich: widget.dich))),
+            const SizedBox(width: 10),
+            _o('oMayTinh', Icons.computer, Chu.mayTinhOMang, '$_soMay ${Chu.may}', () => _di(ManMayTinh(dich: widget.dich))),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            _o('oDrive', Icons.add_to_drive, Chu.googleDrive, Chu.chonFile, _drive),
+            const SizedBox(width: 10),
+            _o('oRiengTu', Icons.lock_outline, Chu.riengTu, Chu.daKhoa, () => _di(ManRiengTu(dich: widget.dich)), tim: true),
+          ]),
+        ]),
+      );
+}
+
+// ---------------- Trong máy ----------------
+class ManTrongMay extends StatefulWidget {
+  final String dich;
+  const ManTrongMay({super.key, this.dich = 'vi'});
+  @override
+  State<ManTrongMay> createState() => _ManTrongMayState();
+}
+
+class _ManTrongMayState extends State<ManTrongMay> {
+  String _kieu = 'thuMuc'; // thuMuc | tatCa
+  bool _dang = true;
+  bool _canQuyen = false;
+  List<ThuMucMay> _tm = const [];
+  List<TepMay> _tat = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _nap();
+  }
+
+  Future<void> _nap() async {
+    setState(() => _dang = true);
+    final q = await ThuVienApi.coQuyen();
+    if (!q) {
+      if (mounted) setState(() => (_canQuyen = true, _dang = false));
+      return;
+    }
+    final a = await ThuVienApi.thuMuc();
+    final b = _kieu == 'tatCa' ? (await ThuVienApi.video()).ds : _tat;
+    if (mounted) setState(() => (_canQuyen = false, _tm = a.ds, _tat = b, _dang = false));
+  }
+
+  Future<void> _xinQuyen() async {
+    HopDen.thaoTac('Trong máy: xin quyền đọc video');
+    if (await ThuVienApi.xinQuyen()) _nap();
+  }
+
+  Future<void> _moTep(TepMay t) async {
+    final id = await ThuVienApi.dangKy(t.uri, t.ten, '${Chu.trongMay} · ${t.thuMuc}');
+    if (id.isEmpty || !mounted) return;
+    await moTep(context, id: id, ten: t.ten, nhan: '${Chu.trongMay} · ${t.thuMuc}', anh: t.anh, dich: widget.dich);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget than;
+    if (_dang) {
+      than = const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
+    } else if (_canQuyen) {
+      than = Center(
+        child: FilledButton.icon(
+          key: const Key('nutChoPhep'),
+          style: FilledButton.styleFrom(backgroundColor: MauK.chu, foregroundColor: MauK.nen, minimumSize: const Size(200, 48), shape: const StadiumBorder()),
+          onPressed: _xinQuyen,
+          icon: const Icon(Icons.video_library_outlined),
+          label: const Text(Chu.choPhep, style: TextStyle(fontWeight: FontWeight.w600)),
+        ),
+      );
+    } else if (_tm.isEmpty) {
+      than = const Center(child: Text(Chu.chuaCoVideo, style: TextStyle(color: MauK.phu)));
+    } else if (_kieu == 'thuMuc') {
+      than = ListView(key: const Key('dsThuMuc'), padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16), children: [
+        for (final t in _tm)
+          ListTile(
+            key: Key('thuMuc_${t.id}'),
+            minVerticalPadding: 10,
+            leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: MauK.the2, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.folder_outlined, color: MauK.phu)),
+            title: Text(t.ten, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: MauK.chu)),
+            subtitle: Text('${t.so} video · ${coTep(t.kt)}', style: const TextStyle(fontSize: 13, color: MauK.phu)),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: chuDeToi(), child: ManThuMuc(tm: t, dich: widget.dich)))),
+          ),
+      ]);
+    } else {
+      than = ListView(key: const Key('dsTatCa'), padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16), children: [for (final t in _tat) _dongTep(t, () => _moTep(t))]);
+    }
+    return Scaffold(
+      backgroundColor: MauK.nen,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _dauMan(context, Chu.trongMay),
+        if (!_canQuyen)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Wrap(spacing: 8, children: [
+              for (final (k, chu) in const [('thuMuc', Chu.thuMuc), ('tatCa', Chu.tatCaVideo)])
+                ChoiceChip(
+                  key: Key('kieu_$k'),
+                  label: Text(chu),
+                  selected: _kieu == k,
+                  showCheckmark: false,
+                  selectedColor: MauK.tim,
+                  labelStyle: TextStyle(color: _kieu == k ? MauK.nen : MauK.chu, fontWeight: _kieu == k ? FontWeight.w600 : FontWeight.w400),
+                  onSelected: (_) {
+                    setState(() => _kieu = k);
+                    _nap();
+                  },
+                ),
+            ]),
+          ),
+        Expanded(child: than),
+      ]),
+    );
+  }
+}
+
+class ManThuMuc extends StatefulWidget {
+  final ThuMucMay tm;
+  final String dich;
+  const ManThuMuc({super.key, required this.tm, this.dich = 'vi'});
+  @override
+  State<ManThuMuc> createState() => _ManThuMucState();
+}
+
+class _ManThuMucState extends State<ManThuMuc> {
+  List<TepMay>? _ds;
+  @override
+  void initState() {
+    super.initState();
+    ThuVienApi.video(thuMuc: widget.tm.id).then((r) {
+      if (mounted) setState(() => _ds = r.ds);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = _ds;
+    return Scaffold(
+      backgroundColor: MauK.nen,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _dauMan(context, widget.tm.ten),
+        Expanded(
+          child: ds == null
+              ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+              : ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16), children: [
+                  for (final t in ds)
+                    _dongTep(t, () async {
+                      final nhan = '${Chu.trongMay} · ${widget.tm.ten}';
+                      final id = await ThuVienApi.dangKy(t.uri, t.ten, nhan);
+                      if (id.isNotEmpty && context.mounted) await moTep(context, id: id, ten: t.ten, nhan: nhan, anh: t.anh, dich: widget.dich);
+                    }),
+                ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ---------------- Máy tính, ổ mạng ----------------
+class ManMayTinh extends StatefulWidget {
+  final String dich;
+  const ManMayTinh({super.key, this.dich = 'vi'});
+  @override
+  State<ManMayTinh> createState() => _ManMayTinhState();
+}
+
+class _ManMayTinhState extends State<ManMayTinh> {
+  List<({String ten, String host})> _luu = const [];
+  List<({String ten, String host})> _thay = const [];
+  bool _dangQuet = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _nap();
+  }
+
+  Future<void> _nap() async {
+    final l = await ThuVienApi.dsMay();
+    if (mounted) setState(() => _luu = l);
+    final q = await ThuVienApi.quet();
+    if (mounted) setState(() => (_thay = [for (final m in q) if (!_luu.any((x) => x.host == m.host)) m], _dangQuet = false));
+  }
+
+  Future<void> _them({String diaChi = '', String ten = ''}) async {
+    final ok = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: MauK.the,
+      builder: (_) => _ToThemMay(diaChi: diaChi, ten: ten),
+    );
+    if (ok != null && mounted) {
+      await _nap();
+      if (!mounted) return;
+      final m = _luu.where((x) => x.host == ok).firstOrNull;
+      if (m != null) _mo(m.ten, m.host);
+    }
+  }
+
+  void _mo(String ten, String host) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: chuDeToi(), child: ManOMang(ten: ten, host: host, duong: '', dich: widget.dich))));
+
+  Widget _dong(String khoa, String ten, String host, VoidCallback bam, {bool daLuu = false}) => ListTile(
+        key: Key(khoa),
+        minVerticalPadding: 10,
+        leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: MauK.the2, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.computer, color: MauK.phu)),
+        title: Text(ten, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: MauK.chu)),
+        subtitle: Text(host, style: const TextStyle(fontSize: 13, color: MauK.phu)),
+        trailing: daLuu
+            ? IconButton(
+                tooltip: Chu.xoa,
+                icon: const Icon(Icons.delete_outline, color: MauK.phu),
+                onPressed: () async {
+                  await ThuVienApi.xoaMay(host);
+                  _nap();
+                })
+            : null,
+        onTap: bam,
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: MauK.nen,
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _dauMan(context, Chu.mayTinhOMang, phai: [IconButton(key: const Key('nutThemMay'), tooltip: Chu.themMay, icon: const Icon(Icons.add), onPressed: () => _them())]),
+          Expanded(
+            child: ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16), children: [
+              if (_luu.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 4), child: Text(Chu.daLuuMay, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+              for (final m in _luu) _dong('may_${m.host}', m.ten, m.host, () => _mo(m.ten, m.host), daLuu: true),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Row(children: [
+                  const Expanded(child: Text(Chu.timThayTrongMang, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                  if (_dangQuet) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: MauK.tim)),
+                ]),
+              ),
+              for (final m in _thay) _dong('thay_${m.host}', m.ten, m.host, () => _them(diaChi: m.host, ten: m.ten)),
+            ]),
+          ),
+        ]),
+      );
+}
+
+class _ToThemMay extends StatefulWidget {
+  final String diaChi, ten;
+  const _ToThemMay({required this.diaChi, required this.ten});
+  @override
+  State<_ToThemMay> createState() => _ToThemMayState();
+}
+
+class _ToThemMayState extends State<_ToThemMay> {
+  late final _dc = TextEditingController(text: widget.diaChi);
+  final _ten = TextEditingController();
+  final _mk = TextEditingController();
+  bool _an = true;
+  bool _dang = false;
+  String _loi = '';
+
+  @override
+  void dispose() {
+    _dc.dispose();
+    _ten.dispose();
+    _mk.dispose();
+    super.dispose();
+  }
+
+  Future<void> _ketNoi() async {
+    if (_dc.text.trim().isEmpty) return;
+    setState(() => (_dang = true, _loi = ''));
+    final r = await ThuVienApi.themMay(_dc.text.trim(), _ten.text.trim(), _mk.text, widget.ten);
+    if (!mounted) return;
+    if (r == 'ok') {
+      Navigator.pop(context, _dc.text.trim().replaceAll('\\', '/').replaceFirst('smb:', '').replaceAll(RegExp(r'^/+'), '').split('/').first);
+    } else {
+      setState(() => (_dang = false, _loi = r == 'saiMatKhau' ? Chu.saiMatKhau : Chu.khongKetNoi));
+    }
+  }
+
+  InputDecoration _o(String nhan, {Widget? phai}) => InputDecoration(
+        labelText: nhan,
+        filled: true,
+        fillColor: MauK.the2,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        suffixIcon: phai,
+      );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom + 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text(Chu.themMay, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          TextField(key: const Key('oDiaChi'), controller: _dc, decoration: _o(Chu.diaChiMay), keyboardType: TextInputType.url),
+          const SizedBox(height: 10),
+          TextField(key: const Key('oTenDangNhap'), controller: _ten, decoration: _o(Chu.tenDangNhap)),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('oMatKhau'),
+            controller: _mk,
+            obscureText: _an,
+            decoration: _o(Chu.matKhau, phai: IconButton(icon: Icon(_an ? Icons.visibility_off_outlined : Icons.visibility_outlined), onPressed: () => setState(() => _an = !_an))),
+          ),
+          if (_loi.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_loi, key: const Key('loiMay'), style: const TextStyle(color: _doChu, fontSize: 14))),
+          const SizedBox(height: 14),
+          FilledButton(
+            key: const Key('nutKetNoi'),
+            style: FilledButton.styleFrom(backgroundColor: MauK.chu, foregroundColor: MauK.nen, minimumSize: const Size.fromHeight(48), shape: const StadiumBorder()),
+            onPressed: _dang ? null : _ketNoi,
+            child: _dang ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text(Chu.ketNoi, style: TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      );
+}
+
+class ManOMang extends StatefulWidget {
+  final String ten, host, duong, dich;
+  const ManOMang({super.key, required this.ten, required this.host, required this.duong, this.dich = 'vi'});
+  @override
+  State<ManOMang> createState() => _ManOMangState();
+}
+
+class _ManOMangState extends State<ManOMang> {
+  ({List<MucMang> ds, String loi})? _kq;
+  @override
+  void initState() {
+    super.initState();
+    ThuVienApi.moMang(widget.host, widget.duong).then((r) {
+      if (mounted) setState(() => _kq = r);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kq = _kq;
+    final ten = widget.duong.isEmpty ? widget.ten : widget.duong.split('/').last;
+    return Scaffold(
+      backgroundColor: MauK.nen,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _dauMan(context, ten),
+        Expanded(
+          child: kq == null
+              ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+              : kq.loi.isNotEmpty
+                  ? Center(child: Text(kq.loi == 'saiMatKhau' ? Chu.saiMatKhau : Chu.khongKetNoi, style: const TextStyle(color: MauK.phu)))
+                  : kq.ds.isEmpty
+                      ? const Center(child: Text(Chu.chuaCoVideo, style: TextStyle(color: MauK.phu)))
+                      : ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16), children: [
+                          for (final m in kq.ds)
+                            ListTile(
+                              key: Key('om_${m.ten}'),
+                              minVerticalPadding: 10,
+                              leading: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(color: MauK.the2, borderRadius: BorderRadius.circular(12)),
+                                  child: Icon(m.thu ? Icons.folder_outlined : Icons.movie_outlined, color: MauK.phu)),
+                              title: Text(m.ten, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: MauK.chu)),
+                              subtitle: m.thu ? null : Text(coTep(m.kt), style: const TextStyle(fontSize: 13, color: MauK.phu)),
+                              onTap: () async {
+                                if (m.thu) {
+                                  Navigator.of(context).push(MaterialPageRoute<void>(
+                                      builder: (_) => Theme(data: chuDeToi(), child: ManOMang(ten: widget.ten, host: widget.host, duong: widget.duong.isEmpty ? m.ten : '${widget.duong}/${m.ten}', dich: widget.dich))));
+                                  return;
+                                }
+                                final id = await ThuVienApi.dangKy(m.uri, m.ten, widget.ten);
+                                if (id.isNotEmpty && context.mounted) await moTep(context, id: id, ten: m.ten, nhan: widget.ten, dich: widget.dich);
+                              },
+                            ),
+                        ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ---------------- Riêng tư ----------------
+/// TL4: logic mã PIN (tách ra để test).
+class LuotPin {
+  int sai = 0;
+  DateTime? khoaDen;
+  bool get dangCho => khoaDen != null && DateTime.now().isBefore(khoaDen!);
+  void baoSai() {
+    sai++;
+    if (sai >= 5) {
+      khoaDen = DateTime.now().add(const Duration(seconds: 30));
+      sai = 0;
+    }
+  }
+}
+
+class ManRiengTu extends StatefulWidget {
+  final String dich;
+
+  /// Mở để chuyển một file vào (từ màn phát).
+  final ({String uri, String ten})? chuyen;
+  const ManRiengTu({super.key, this.dich = 'vi', this.chuyen});
+  @override
+  State<ManRiengTu> createState() => _ManRiengTuState();
+}
+
+class _ManRiengTuState extends State<ManRiengTu> {
+  bool _mo = false;
+  bool? _coPin;
+  bool _vanTay = false;
+  String _pin = '';
+  String _pinDau = ''; // đặt PIN: lần nhập thứ nhất
+  bool _sai = false;
+  final _luot = LuotPin();
+  List<MucRieng> _ds = const [];
+  bool _dangChep = false;
+  double _tienDo = 0;
+  Timer? _hoi;
+
+  @override
+  void initState() {
+    super.initState();
+    _batDau();
+  }
+
+  @override
+  void dispose() {
+    _hoi?.cancel();
+    ThuVienApi.khoa(); // TL5
+    super.dispose();
+  }
+
+  Future<void> _batDau() async {
+    final co = await ThuVienApi.coPin();
+    final vt = await ThuVienApi.coVanTay();
+    if (!mounted) return;
+    setState(() => (_coPin = co, _vanTay = vt && co));
+    if (co && vt) _thuVanTay();
+  }
+
+  Future<void> _thuVanTay() async {
+    if (await ThuVienApi.vanTay()) _daMo();
+  }
+
+  Future<void> _daMo() async {
+    HopDen.thaoTac('Riêng tư: đã mở');
+    setState(() => _mo = true);
+    await _napDs();
+    final c = widget.chuyen;
+    if (c != null) _chepVao(c.uri, c.ten);
+  }
+
+  Future<void> _napDs() async {
+    final d = await ThuVienApi.dsRieng();
+    if (mounted) setState(() => _ds = d);
+  }
+
+  Future<void> _go(String k) async {
+    if (_luot.dangCho || _pin.length >= 4) return;
+    setState(() => (_pin += k, _sai = false));
+    if (_pin.length < 4) return;
+    if (_coPin == false) {
+      // TL4: đặt PIN lần đầu — nhập 2 lần
+      if (_pinDau.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        setState(() => (_pinDau = _pin, _pin = ''));
+        return;
+      }
+      if (_pin == _pinDau && await ThuVienApi.datPin(_pin)) {
+        _coPin = true;
+        _daMo();
+        return;
+      }
+      setState(() => (_sai = true, _pinDau = ''));
+    } else {
+      if (await ThuVienApi.thuPin(_pin)) {
+        _daMo();
+        return;
+      }
+      _luot.baoSai();
+      setState(() => _sai = true);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (mounted) setState(() => _pin = '');
+  }
+
+  Future<void> _chepVao(String uri, String ten) async {
+    setState(() => (_dangChep = true, _tienDo = 0));
+    _hoi = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      final t = await ThuVienApi.tienDoRieng();
+      final tong = (t['tong'] as num?)?.toDouble() ?? 0;
+      if (mounted && tong > 0) setState(() => _tienDo = ((t['xong'] as num?)?.toDouble() ?? 0) / tong);
+    });
+    final r = await ThuVienApi.themRieng(uri, ten);
+    _hoi?.cancel();
+    if (!mounted) return;
+    setState(() => _dangChep = false);
+    await _napDs();
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(r == 'ok' ? Chu.daCatRieng : r == 'conGoc' ? Chu.daCatConGoc : Chu.khongCatDuoc)));
+  }
+
+  Future<void> _themTuMay() async {
+    final r = await ThuVienApi.chonTep();
+    final uri = r == null ? null : ThuVienApi.uriCua[r.id];
+    if (r != null && uri != null && mounted) _chepVao(uri, r.ten);
+  }
+
+  Future<void> _menu(MucRieng m) async {
+    final c = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: MauK.the,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(key: const Key('duaRa'), leading: const Icon(Icons.lock_open_outlined), title: const Text(Chu.duaRaNgoai), onTap: () => Navigator.pop(ctx, 'ra')),
+          ListTile(key: const Key('xoaRieng'), leading: const Icon(Icons.delete_outline, color: MauK.doK), title: const Text(Chu.xoa, style: TextStyle(color: _doChu)), onTap: () => Navigator.pop(ctx, 'xoa')),
+        ]),
+      ),
+    );
+    if (c == 'ra') await ThuVienApi.duaRa(m.id);
+    if (c == 'xoa') await ThuVienApi.xoaRieng(m.id);
+    if (c != null) _napDs();
+  }
+
+  Widget _banPhim() => LayoutBuilder(builder: (context, c) {
+        // màn thấp / chữ to: phím nhỏ lại cho vừa, không tràn
+        final s = ((c.maxHeight - 200 - MediaQuery.paddingOf(context).bottom) / 4 - 10).clamp(44.0, 68.0);
+        return _banPhimCo(s);
+      });
+
+  Widget _banPhimCo(double s) {
+    Widget phim(String k) => SizedBox(
+          width: s,
+          height: s,
+          child: Material(
+            color: MauK.the,
+            shape: const CircleBorder(),
+            child: InkWell(customBorder: const CircleBorder(), key: Key('phim_$k'), onTap: () => _go(k), child: Center(child: Text(k, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 26 * s / 68, color: MauK.chu)))),
+          ),
+        );
+    Widget hang(List<Widget> c) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final x in c) Padding(padding: const EdgeInsets.symmetric(horizontal: 13), child: x)]));
+    final tieuDe = _coPin == false ? (_pinDau.isEmpty ? Chu.datMaPin : Chu.nhapLaiMaPin) : (_luot.dangCho ? Chu.thuLaiSau30 : Chu.nhapMaPin);
+    return Column(children: [
+      SizedBox(height: s < 60 ? 0 : 8),
+      Container(width: 64, height: 64, decoration: const BoxDecoration(color: MauK.timNen, shape: BoxShape.circle), child: const Icon(Icons.lock_outline, color: MauK.tim, size: 30)),
+      const SizedBox(height: 14),
+      Text(tieuDe, key: const Key('tieuDePin'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 16),
+      TweenAnimationBuilder<double>(
+        key: ValueKey(_sai),
+        tween: Tween(begin: _sai ? 1 : 0, end: 0),
+        duration: const Duration(milliseconds: 300),
+        builder: (_, v, c) => Transform.translate(offset: Offset(math.sin(v * math.pi * 4) * 8 * v, 0), child: c),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < 4; i++)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: i < _pin.length ? MauK.tim : Colors.transparent, border: Border.all(color: _sai ? MauK.doK : (i < _pin.length ? MauK.tim : MauK.phu), width: 2)),
+            ),
+        ]),
+      ),
+      const Spacer(),
+      hang([phim('1'), phim('2'), phim('3')]),
+      hang([phim('4'), phim('5'), phim('6')]),
+      hang([phim('7'), phim('8'), phim('9')]),
+      hang([
+        SizedBox(width: s, height: s, child: _vanTay ? IconButton(key: const Key('nutVanTay'), tooltip: Chu.vanTay, iconSize: 32, color: MauK.tim, icon: const Icon(Icons.fingerprint), onPressed: _thuVanTay) : null),
+        phim('0'),
+        SizedBox(
+            width: s,
+            height: s,
+            child: IconButton(key: const Key('nutXoaSo'), tooltip: Chu.xoa, color: MauK.chu, icon: const Icon(Icons.backspace_outlined), onPressed: () => setState(() => _pin = _pin.isEmpty ? '' : _pin.substring(0, _pin.length - 1)))),
+      ]),
+      SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_mo) {
+      return Scaffold(backgroundColor: MauK.nen, body: Column(children: [_dauMan(context, ''), Expanded(child: _coPin == null ? const SizedBox.shrink() : _banPhim())]));
+    }
+    return Scaffold(
+      backgroundColor: MauK.nen,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _dauMan(context, Chu.riengTu, phai: [
+          IconButton(key: const Key('nutKhoaLai'), tooltip: Chu.khoaLai, color: MauK.tim, icon: const Icon(Icons.lock_outline), onPressed: () => Navigator.of(context).maybePop()),
+          IconButton(key: const Key('nutThemRieng'), tooltip: Chu.themVideo, icon: const Icon(Icons.add), onPressed: _dangChep ? null : _themTuMay),
+        ]),
+        if (_dangChep) LinearProgressIndicator(key: const Key('tienDoChep'), value: _tienDo > 0 ? _tienDo : null, minHeight: 2, color: MauK.tim, backgroundColor: MauK.the2),
+        Expanded(
+          child: ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16), children: [
+            for (final m in _ds)
+              InkWell(
+                key: Key('rieng_${m.id}'),
+                onTap: () async {
+                  final id = await ThuVienApi.phatRieng(m.id, m.ten);
+                  if (id.isNotEmpty && context.mounted) await moTep(context, id: id, ten: m.ten, nhan: Chu.riengTu, dich: widget.dich);
+                },
+                onLongPress: () => _menu(m),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _anhNho(m.anh, goc: m.ms > 0 ? gioPhut(m.ms) : null),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(m.ten, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.35, color: MauK.chu)),
+                        const SizedBox(height: 4),
+                        Text(coTep(m.kt), style: const TextStyle(fontSize: 12.5, color: MauK.phu)),
+                      ]),
+                    ),
+                    IconButton(tooltip: Chu.them, color: MauK.phu, icon: const Icon(Icons.more_vert), onPressed: () => _menu(m)),
+                  ]),
+                ),
+              ),
+            Container(
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: MauK.the, borderRadius: BorderRadius.circular(14)),
+              child: const Row(children: [
+                Icon(Icons.lock_outline, size: 20, color: MauK.phu),
+                SizedBox(width: 10),
+                Expanded(child: Text(Chu.goAppMat, style: TextStyle(fontSize: 13.5, color: MauK.phu))),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Từ màn phát: Chuyển vào Riêng tư (mở khoá nếu cần rồi chép).
+Future<void> chuyenVaoRiengTu(BuildContext context, {required String uri, required String ten, String dich = 'vi'}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: chuDeToi(), child: ManRiengTu(dich: dich, chuyen: (uri: uri, ten: ten)))));

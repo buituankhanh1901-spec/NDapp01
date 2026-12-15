@@ -48,11 +48,15 @@ import 'man_hinh_video.dart' show gioPhut;
 import 'trinh_phat.dart';
 import 'youtube.dart';
 import 'k_dich_vu.dart';
+import 'thu_vien.dart';
+import 'man_thu_vien.dart' show chuyenVaoRiengTu;
+import 'cai_dat_phien_dich.dart' show CaiDatPhienDich;
 import 'trang_k.dart' show MauK;
 import 'man_hinh_youtube.dart' show chuDeToi;
 
 part 'man_hinh_phat_k.dart';
 part 'man_hinh_phat_dot1.dart';
+part 'man_hinh_phat_dot2.dart';
 
 class ManHinhPhat extends StatefulWidget {
   final PhuDeVideo pd;
@@ -97,6 +101,13 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   int _nhay = 0; // vừa vuốt nhảy câu: -1 câu trước, 1 câu sau (hiện giờ của câu giữa màn)
   Timer? _nhayHen;
   static bool _daHoi4g = false;
+  // 1.9.0
+  Map _tv = const {}; // đang phát trên TV (TruyenTv)
+  Timer? _hoiTvT;
+  bool _tvPhuDe = true;
+  Map _tepTT = const {}; // dịch file (NgheTep)
+  Timer? _hoiTepT;
+  static Map _khaNang = const {};
   Timer? _anNut;
   Timer? _ghiLs;
   final _pp = PhienPhat.ban;
@@ -267,6 +278,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   }
 
   Future<void> _napThongTin() async {
+    if (_laTep) return; // 1.9.0 P1
     thichKhong(_pd.id).then((k) {
       if (mounted && k != null) setState(() => _thich = k); // M17
     });
@@ -310,7 +322,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   void _bamTruoc() {
     if (_ms > 3000 || _pp.daQua.isEmpty) {
       HopDen.thaoTac('Bấm Video trước → về đầu video');
-      _khung.tuaToi(0);
+      _tuaToi(0);
       return;
     }
     final v = _pp.daQua.removeLast();
@@ -381,6 +393,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   Future<void> _ghiLichSu() => LichSu.ghi(_video, _ms);
 
   Future<void> _layPhuDe() async {
+    if (_laTep) return; // 1.9.0 P1
     setState(() => _dangLayPhuDe = true);
     final r = await DongCo.layPhuDeYoutube(
         'https://www.youtube.com/watch?v=${_pd.id}', widget.goc);
@@ -409,6 +422,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
 
   Future<void> _bamDich({bool tuDong = false}) async {
     if (!tuDong) HopDen.thaoTac('Bấm Dịch');
+    if (_laTep) return _dichTep(); // 1.9.0 P2
     if (_db.dangDich(_pd.id)) return;
     if (_pd.doan.isEmpty) {
       _baoNhanh(_dangLayPhuDe ? Chu.dangLayPhuDe : Chu.khongCoPhuDe);
@@ -489,7 +503,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         (_ms + (toi ? 5000 : -5000)).clamp(0, _tongMs > 0 ? _tongMs : 1 << 31);
     HopDen.thaoTac(
         'Chạm 2 lần: ${toi ? 'tới' : 'lùi'} 5 giây → ${gioPhut(ms)}');
-    _khung.tuaToi(ms);
+    _tuaToi(ms);
     _db.uuTien(_pd.id, ms);
     _anNhay?.cancel();
     setState(() {
@@ -761,12 +775,12 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     switch (chon) {
       case 'lap':
         setState(() => _lap = (i, i));
-        _khung.tuaToi(_ds[i].bd);
+        _tuaToi(_ds[i].bd);
         HopDen.thaoTac('Lặp câu ${i + 1}');
       case 'ab':
         final a = lap!.$1 < i ? lap.$1 : i, b = lap.$1 < i ? i : lap.$1;
         setState(() => _lap = (a, b));
-        _khung.tuaToi(_ds[a].bd);
+        _tuaToi(_ds[a].bd);
         HopDen.thaoTac('Lặp câu ${a + 1}–${b + 1}');
       case 'luu':
         final moi = await SoTay.them(CauLuu(
@@ -795,7 +809,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
       HopDen.ghi('TT', 'Tua ra ngoài đoạn lặp → thôi lặp');
       return;
     }
-    if (ms >= kt) _khung.tuaToi(bd);
+    if (ms >= kt) _tuaToi(bd);
   }
 
   Widget _chipLap() {
@@ -891,6 +905,8 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     _anNut?.cancel();
     _anNhay?.cancel();
     _anMoKhoa?.cancel();
+    _hoiTepT?.cancel();
+    if (_tvDang) _ngatTv(); // P4: rời màn phát → máy phát tiếp, TV dừng
     if (_giu2x) _them?.tocDo(_pp.tocDo);
     _ghiLs?.cancel();
     _ghiLichSu();
@@ -910,6 +926,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   }
 
   void _doiViTri(int ms) {
+    if (_tvDang) return; // 1.9.0 P3: TV báo giờ
     if (ms > 0) _apCheDo();
     if (_lap != null && mounted) _kiemLap(ms);
     if (_db.dangDich(_pd.id) &&
@@ -972,7 +989,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     if (i < 0 || i >= _ds.length) return;
     HopDen.thaoTac('Tua ($vi) ${gioPhut(_ms)} → ${gioPhut(_ds[i].bd)}');
     _tuCuonLuc = DateTime.fromMillisecondsSinceEpoch(0);
-    _khung.tuaToi(_ds[i].bd + _pp.lechPd);
+    _tuaToi(_ds[i].bd + _pp.lechPd);
     _db.uuTien(_pd.id, _ds[i].bd); // đang dịch ở nền → dịch chỗ vừa tua trước
     setState(() {
       _i = i;
@@ -1047,6 +1064,13 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   }
 
   void _doiChay() {
+    if (_tvDang) {
+      final chay = _tv['chay'] == true;
+      HopDen.thaoTac(chay ? 'TV: tạm dừng' : 'TV: phát tiếp');
+      ThuVienApi.lenhTv(chay ? 'dung' : 'chay');
+      setState(() => _tv = {..._tv, 'chay': !chay});
+      return;
+    }
     final t = _them;
     if (t == null) return;
     HopDen.thaoTac(t.dangChay ? 'Tạm dừng' : 'Phát tiếp');
@@ -1090,7 +1114,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                 setState(() => _keoTua = false);
                 final ms = (v * tong).round();
                 HopDen.thaoTac('Kéo tua tới ${gioPhut(ms)}');
-                _khung.tuaToi(ms);
+                _tuaToi(ms);
                 _db.uuTien(_pd.id, ms);
                 _henAnNut();
               },
@@ -1361,6 +1385,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                       trailing: Text(_tomTatLech(), style: TextStyle(fontSize: 14, color: _pp.lechPd != 0 || _pp.lechAm != 0 ? MauK.tim : MauRap.chuPhu, fontWeight: _pp.lechPd != 0 || _pp.lechAm != 0 ? FontWeight.w600 : FontWeight.w400)),
                       onTap: _moChinhLech,
                     ),
+                    ..._phanGiaiMa(tieuDe, chip), // 1.9.0
                     SwitchListTile(
                       key: const Key('ccCanBang'),
                       secondary: const Icon(Icons.graphic_eq),
@@ -1683,7 +1708,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                   style: TextStyle(fontSize: 13, color: mauPhu)),
             ),
           for (final v in _pp.hangCho) _dongTiep(v),
-          if (_tt == null && !_ttLoi)
+          if (_tt == null && !_ttLoi && !_laTep)
             const Padding(
                 padding: EdgeInsets.all(24),
                 child:
@@ -1740,6 +1765,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
           child: Stack(
               alignment: Alignment.center,
               children: [_video_, _lopNhay(), _lopVuotVa2x()])),
+      if (_tvDang) _lopTv(), // 1.9.0
       _nhanGoc(),
       if (_hienNut) ...[
         Positioned(right: 0, top: 0, child: _nutBanhRang()),
@@ -1750,6 +1776,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
             onPressed: () { HopDen.thaoTac('Bấm mũi tên xuống → thu nhỏ'); Navigator.of(context).maybePop(); })),
         Positioned(left: 0, top: 44, child: _nutKhoa()),
         Positioned(right: 88, top: 0, child: _nutChup()),
+        Positioned(right: 132, top: 0, child: _nutTv()), // 1.9.0
         Positioned(right: 44, bottom: 8, child: _nutCC()),
         Positioned.fill(
             child: IgnorePointer(
@@ -1767,7 +1794,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
               padding: const EdgeInsets.all(12),
               tooltip: t.dangChay ? Chu.tamDung : Chu.tiepTuc,
               color: const Color(0xFF141416),
-              icon: Icon(t.dangChay ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              icon: Icon((_tvDang ? _tv['chay'] == true : t.dangChay) ? Icons.pause_rounded : Icons.play_arrow_rounded),
               onPressed: _doiChay,
             ),
           ),
@@ -1788,10 +1815,13 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         // 1.7.3.4: thời gian đã xem / tổng (khôi phục)
         Positioned(
             left: 16,
+            right: 96,
             bottom: 44,
             child: IgnorePointer(
-                child: Text('${gioPhut(_ms)} / ${_tongMs > 0 ? gioPhut(_tongMs) : '--:--'}',
+                child: Text('$_truocGio${gioPhut(_ms)} / ${_tongMs > 0 ? gioPhut(_tongMs) : '--:--'}',
                     key: const Key('thoiGianDoc'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()], shadows: [Shadow(blurRadius: 4)])))),
       ],
       if (_chop) _lopChop(),
@@ -1885,6 +1915,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
               : Colors.white,
           icon: const Icon(Icons.translate),
           onPressed: _bamDich),
+      _nutTv(),
       _nutChup(),
       _nutCC(),
       _nutBanhRang(),

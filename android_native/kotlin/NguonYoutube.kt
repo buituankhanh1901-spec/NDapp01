@@ -248,9 +248,15 @@ object NguonYoutube {
     }
 
     /** Hình riêng ≤ caoToiDa: cao nhất, cùng độ cao thì bitrate cao nhất (1.7.3 A6), rồi ưu tiên mp4. */
-    fun chonHinh(ds: List<VideoStream>, caoToiDa: Int = CAO_TOI_DA): VideoStream? =
-        ds.filter { it.isVideoOnly && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height in 1..caoToiDa }
-            .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.bitrate }.thenByDescending { it.format == MediaFormat.MPEG_4 }).firstOrNull()
+    fun chonHinh(ds: List<VideoStream>, caoToiDa: Int = CAO_TOI_DA, hdr: Boolean = uuTienHdr && mayHdr): VideoStream? =
+        ds.filter { it.isVideoOnly && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height in 1..caoToiDa && (hdr || !laHdr(it.itagItem?.id ?: 0)) }
+            .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { hdr && laHdr(it.itagItem?.id ?: 0) }
+                .thenByDescending { it.bitrate }.thenByDescending { it.format == MediaFormat.MPEG_4 }).firstOrNull()
+
+    /** 1.9.0 G2: luồng HDR (VP9.2 330–337, AV1 694–702). Tắt Ưu tiên HDR hoặc máy không có HDR → không chọn (tránh màu nhạt / màn đen). */
+    fun laHdr(itag: Int) = itag in 330..337 || itag in 694..702
+    @Volatile var uuTienHdr = true
+    @Volatile var mayHdr = false
 
     /** 1.7.3 A6: các độ nét video có (cao nhất trước, không trùng). */
     fun dsDoNet(ds: List<VideoStream>): List<Int> =

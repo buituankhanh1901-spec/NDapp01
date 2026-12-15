@@ -15,6 +15,7 @@ import 'co_man.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cau_hinh.dart';
 import 'chu.dart';
+import 'man_thu_vien.dart' show OThuVien;
 import 'dong_co.dart';
 import 'hop_den.dart';
 import 'hop_den_sheet.dart';
@@ -1275,6 +1276,7 @@ class _TrangToiState extends State<_TrangToi> {
             child: ListView(key: const Key('dsCuaToi'), padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: chuaCuoi()), children: [
               const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: Text(Chu.kCuaToi, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
               const TheTaiKhoan(), // 1.7.6
+              OThuVien(dich: widget.dich), // 1.9.0
               HangK(
                   key: const Key('hangLichSu'),
                   ten: Chu.kLichSu,

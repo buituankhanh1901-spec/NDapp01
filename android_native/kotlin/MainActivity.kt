@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
     private val maQuyen = 42
     private var choKetQua: MethodChannel.Result? = null
     private var choThamSo: MethodCall? = null
+    private val cauTv by lazy { CauThuVien(this) }   // 1.9.0: thư viện, Riêng tư, ổ mạng, TV
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -32,6 +33,7 @@ class MainActivity : FlutterActivity() {
         nhanChiaSe(intent, baoGiaoDien = false)
         kenh!!.setMethodCallHandler { call, r ->
             try {
+                if (cauTv.xu(call, r)) return@setMethodCallHandler
                 when (call.method) {
                     "batDau" -> batDau(call, r)
                     "dung" -> { DichService.tat(this); r.success(null) }
@@ -242,7 +244,9 @@ class MainActivity : FlutterActivity() {
                     "pgTocDo" -> { TrinhPhatGoc.tocDo((call.argument<Number>("tocDo") ?: 1).toFloat()); r.success(null) }
                     "pgMo" -> {
                         val tex = TrinhPhatGoc.beVe(this, flutterEngine.renderer)
-                        TrinhPhatGoc.mo(this, call.argument("id") ?: "", (call.argument<Number>("ms") ?: 0).toLong()) { m -> r.success(m + ("tex" to tex)) }
+                        val vid = call.argument<String>("id") ?: ""
+                        if (KhoTep.laTep(vid)) TrinhPhatGoc.moTepPhat(this, vid, (call.argument<Number>("ms") ?: 0).toLong()) { m -> r.success(m + ("tex" to tex)) }   // 1.9.0
+                        else TrinhPhatGoc.mo(this, vid, (call.argument<Number>("ms") ?: 0).toLong()) { m -> r.success(m + ("tex" to tex)) }
                     }
                     "pgTrangThai" -> r.success(TrinhPhatGoc.trangThai() + ("thuNho" to (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode)))
                     "pgTua" -> { TrinhPhatGoc.tua((call.argument<Number>("ms") ?: 0).toLong()); r.success(null) }
@@ -322,6 +326,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (cauTv.ketQuaQuyen(requestCode)) return
         if (requestCode != maQuyen) return
         val coMic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         NhatKy.tt("Quyền ghi âm: $coMic")
@@ -365,6 +370,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (cauTv.ketQua(requestCode, resultCode, data)) return
         if (requestCode == maGiong) {
             val chu = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             choGiong?.success(if (resultCode == RESULT_OK && chu != null) mapOf("chu" to chu) else mapOf("huy" to true)); choGiong = null

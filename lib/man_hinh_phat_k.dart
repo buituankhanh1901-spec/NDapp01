@@ -150,11 +150,13 @@ extension _TrangXemK on _ManHinhPhatState {
       child: Row(children: [
         _nutK(lt ? Chu.longTieng : Chu.kTiengGoc, Icons.translate, _bamLongTiengK, bat: lt, khoa: 'nutLongTiengK'),
         // 1.7.3.2: khôi phục đủ nút bản cũ — Dịch và Âm thanh luôn có
-        _nutK(Chu.nutDich, Icons.subtitles_outlined, _bamDich, bat: _db.dangDich(_pd.id), khoa: 'nutDich'),
+        _nutK(_laTep ? _nhanDichTep : Chu.nutDich, Icons.subtitles_outlined, _bamDich, bat: _laTep ? _tepTT['dang'] == true : _db.dangDich(_pd.id), khoa: 'nutDich'),
+        if (_tvDang) _nutK(Chu.ngatTv, Icons.cast_connected, _ngatTv, bat: true, khoa: 'nutNgatTv'), // 1.9.0
+        if (_coTheChuyenRieng) _nutK(Chu.chuyenRiengTu, Icons.lock_outline, _chuyenRieng, khoa: 'nutChuyenRieng'),
         _nutK(Chu.amThanh, Icons.tune, _moAmLuong, khoa: 'nutAmLuongK'),
-        _nutTaiK(),
+        if (!_laTep) _nutTaiK(), // 1.9.0 P1: file đã ở trong máy
         _nutK(Chu.kLuu, Icons.bookmark_border, () => moBangLuu(context, _video), khoa: 'nutLuuK'),
-        _nutK(Chu.kChiaSe, Icons.share_outlined, _moChiaSe, khoa: 'nutChiaSeK'),
+        if (!_laTep) _nutK(Chu.kChiaSe, Icons.share_outlined, _moChiaSe, khoa: 'nutChiaSeK'),
         if (t != null) _nutK(Chu.nutPhatNen, Icons.headphones_outlined, _bamPhatNen, bat: t.nen, khoa: 'nutPhatNen'),
         if (t != null) _nutK(Chu.nutThuNho, Icons.picture_in_picture_alt_outlined, _bamThuNho, khoa: 'nutThuNho'),
         if (_ds.isNotEmpty) _nutK(Chu.cacCau, Icons.format_list_bulleted, _moBangCauK, khoa: 'nutBangCau'),
@@ -281,7 +283,7 @@ extension _TrangXemK on _ManHinhPhatState {
             child: GestureDetector(
               onTap: () {
                 HopDen.thaoTac('Mô tả: bấm mốc ${chu.substring(m.dau, m.dau + m.dai)}');
-                _khung.tuaToi(m.ms);
+                _tuaToi(m.ms);
               },
               child: Text(chu.substring(m.dau, m.dau + m.dai), style: kieu.copyWith(color: const Color(0xFF8FB4FF), fontWeight: FontWeight.w600)),
             )));
@@ -335,6 +337,7 @@ extension _TrangXemK on _ManHinhPhatState {
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (final (k, chu) in const [('songngu', Chu.kSongNgu), ('tomtat', Chu.kTomTat), ('chuong', Chu.kChuong), ('binhluan', Chu.kBinhLuan)])
+              if (!_laTep || k != 'binhluan')
               InkWell(
                 key: Key('theK_$k'),
                 onTap: () {
@@ -699,7 +702,7 @@ extension _TrangXemK on _ManHinhPhatState {
           minTileHeight: 52,
           onTap: () {
             HopDen.thaoTac('Chương ${i + 1}: ${ds[i].ten}');
-            _khung.tuaToi(ds[i].ms);
+            _tuaToi(ds[i].ms);
           },
           leading: Text('${i + 1}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: i == hien ? MauK.cam : MauK.phu)),
           title: Text(ds[i].ten, style: TextStyle(fontSize: 14.5, fontWeight: i == hien ? FontWeight.w700 : FontWeight.w400)),
@@ -798,7 +801,7 @@ extension _TrangXemK on _ManHinhPhatState {
           dangLong: _pp.longTieng && _pp.ltTT['dangDoc'] == true,
           bamDoan: (d) {
             HopDen.thaoTac('Chạm đoạn phụ đề → tua ${gioPhut(d.bd)}');
-            _khung.tuaToi(d.bd + _pp.lechPd);
+            _tuaToi(d.bd + _pp.lechPd);
             _db.uuTien(_pd.id, d.bd);
             _datK(() => _ms = d.bd + _pp.lechPd);
           },
@@ -908,7 +911,7 @@ extension _TrangXemK on _ManHinhPhatState {
     final dauDs = haiCot ? dauPhai : [...dau, ...dauPhai];
     final cuoi = <Widget>[
       if (_lap != null) _chipLap(),
-      Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text(Chu.tiepTheo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+      if (!_laTep) Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text(Chu.tiepTheo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
       ..._dsTiepCon(),
     ];
     // GlobalKey: xoay máy đổi 1 cột ↔ 2 cột vẫn giữ nguyên trình phát (không tải lại video)
