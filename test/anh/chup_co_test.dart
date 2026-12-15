@@ -75,6 +75,14 @@ void main() {
           debugShowCheckedModeBanner: false,
           home: ManHinhPhat(pd: pdGia(12), video: const VideoYt(id: 'GJLlxj_dtq8', ten: 'Vì sao bầu trời có màu xanh?', kenh: 'Kênh khoa học', xem: 1200000), taoKhung: KhungGoc.taoGoc)));
       await t.pumpAndSettle();
+      PhienPhat.ban.daQua.add(const VideoYt(id: 'TRUOC000001', ten: 'Video trước', kenh: 'K')); // 1.7.9: có video trước → hiện nút
+      final kv = find.byKey(const ValueKey('khungVideo'));
+      if (kv.evaluate().isNotEmpty) await t.tapAt(t.getTopLeft(kv) + const Offset(90, 100));
+      await t.pump(const Duration(milliseconds: 400));
+      if (kv.evaluate().isNotEmpty && find.byKey(const Key('nutVideoTruoc')).evaluate().isEmpty) {
+        await t.tapAt(t.getTopLeft(find.byKey(const ValueKey('khungVideo'))) + const Offset(90, 100));
+        await t.pump(const Duration(milliseconds: 400));
+      }
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('co_${ten}_xem.png'));
       await t.pumpWidget(const SizedBox());
       PhienPhat.ban.dong();

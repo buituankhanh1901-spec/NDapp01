@@ -294,6 +294,34 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     moVideoYt(context, v, goc: widget.goc, dich: widget.dich);
   }
 
+  /// 1.7.9 Video trước: đã xem quá 3 giây → về đầu video (như các trình phát quen thuộc); còn không → video xem ngay trước đó.
+  bool get _coTruoc => _pp.daQua.isNotEmpty || _ms > 3000;
+
+  void _bamTruoc() {
+    if (_ms > 3000 || _pp.daQua.isEmpty) {
+      HopDen.thaoTac('Bấm Video trước → về đầu video');
+      _khung.tuaToi(0);
+      return;
+    }
+    final v = _pp.daQua.removeLast();
+    HopDen.thaoTac('Bấm Video trước: ${v.id}');
+    moVideoYt(context, v, goc: widget.goc, dich: widget.dich, lui: true);
+  }
+
+  Widget _nutTruoc({double co = 52}) => !_coTruoc
+      ? SizedBox(width: co, height: co)
+      : Material(
+          color: Colors.black.withValues(alpha: 0.55),
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: const Key('nutVideoTruoc'),
+            customBorder: const CircleBorder(),
+            onTap: _bamTruoc,
+            child: Tooltip(
+                message: Chu.videoTruoc,
+                child: SizedBox(width: co, height: co, child: Icon(Icons.skip_previous_rounded, color: Colors.white, size: co * 0.55))),
+          ));
+
   /// Vòng tròn tối mờ, bấm được 52px; chưa có video kế thì ẩn hẳn (không để nút chết).
   Widget _nutKe({double co = 52}) => _videoKe == null
       ? SizedBox(width: co, height: co)
@@ -1686,7 +1714,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                 child:
                     ColoredBox(color: Colors.black.withValues(alpha: 0.25)))),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(width: 52),
+          _nutTruoc(),
           const SizedBox(width: 28),
           Material(
             color: Colors.white.withValues(alpha: 0.92),
@@ -1792,6 +1820,8 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     final goc = t != null && t.laGoc;
     final le = MediaQuery.paddingOf(context);
     final nutHang = Row(children: [
+      if (goc && _coTruoc)
+        IconButton(key: const Key('nutVideoTruocNgang'), tooltip: Chu.videoTruoc, color: Colors.white, icon: const Icon(Icons.skip_previous_rounded), onPressed: _bamTruoc),
       if (goc)
         IconButton(
             tooltip: t.dangChay ? Chu.tamDung : Chu.tiepTuc,

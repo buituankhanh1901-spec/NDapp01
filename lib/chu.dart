@@ -331,6 +331,7 @@ class Chu {
   static const tabPhuDe = 'Phụ đề';
   static const tiepTheo = 'Tiếp theo';
   static const videoKe = 'Video tiếp theo';
+  static const videoTruoc = 'Video trước';
   // 1.7.6 tài khoản Google
   static const tkChuaVao = 'Chưa đăng nhập';
   static const tkDangNhap = 'Đăng nhập Google';

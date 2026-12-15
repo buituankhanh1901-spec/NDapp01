@@ -40,6 +40,8 @@ class PhienPhat extends ChangeNotifier {
   int _soManMo = 0; // số màn phát đang mở (mở video khác từ màn phát: màn mới mở trước khi màn cũ đóng)
   bool get manMo => _soManMo > 0;
   final List<VideoYt> hangCho = [];
+  /// 1.7.9: video đã xem trước trong phiên này (nút Video trước). Tối đa 30.
+  final List<VideoYt> daQua = [];
   bool lapLai = false; // 1.7.3.8 (7): lặp lại video đang xem (hết → phát lại từ đầu)
   bool clip = false; // 1.7.3.3: đang phát ở thẻ Clip → hết video thì lặp lại, không nhảy hàng chờ / video liên quan
   StreamSubscription? _nghe;

@@ -308,4 +308,23 @@ void main() {
     }
     expect(find.byKey(const Key('thoiGianDoc')), findsOneWidget);
   });
+
+  testWidgets('1.7.9 nút Video trước: có video đã xem → hiện cạnh nút chạy, bấm → mở lại video đó', (t) async {
+    await mo(t, tao: KhungGoc.taoGoc);
+    PhienPhat.ban.daQua.add(const VideoYt(id: 'TRUOC000001', ten: 'Video trước', kenh: 'K'));
+    await t.tapAt(t.getTopLeft(find.byKey(const ValueKey('khungVideo'))) + const Offset(90, 100));
+    await t.pump(const Duration(milliseconds: 400));
+    if (find.byKey(const Key('nutVideoTruoc')).evaluate().isEmpty) {
+      await t.tapAt(t.getTopLeft(find.byKey(const ValueKey('khungVideo'))) + const Offset(90, 100));
+      await t.pump(const Duration(milliseconds: 400));
+    }
+    expect(find.byKey(const Key('nutVideoTruoc')), findsOneWidget);
+    expect(find.byKey(const Key('nutChay')), findsOneWidget);
+    expect(t.getCenter(find.byKey(const Key('nutVideoTruoc'))).dx < t.getCenter(find.byKey(const Key('nutChay'))).dx, true);
+    await t.tap(find.byKey(const Key('nutVideoTruoc')));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(PhienPhat.ban.daQua, isEmpty); // đã lấy video trước ra để mở
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
 }
