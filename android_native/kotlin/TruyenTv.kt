@@ -13,6 +13,9 @@ package com.dichsongngu.dich_song_ngu
 //  TT5 phụ đề: WebVTT (Cast) / SRT (DLNA) từ bản dịch; câu chưa dịch → bỏ
 //  TT6 video trên mạng: Cast dùng bản kê DASH gộp hình + tiếng (tới 1080p); DLNA chỉ phát được luồng gộp sẵn (thường 360p)
 //  TT7 TV tắt / mạng đứt → trạng thái "mat", giao diện quay về phát trên điện thoại ở đúng chỗ
+// 1.9.1:
+//  TT8 DLNA + video trên mạng: ghép hình H.264 + tiếng AAC thành MPEG-TS (TsGhep) → tới 1080p; tua = mở lại luồng từ giây mới
+//  TT9 giọng lồng tiếng phát trên điện thoại theo đúng giờ TV (LongTieng đọc giờ từ đây khi đang phát lên TV)
 
 import android.content.Context
 import android.net.nsd.NsdManager
@@ -218,9 +221,11 @@ object TruyenTv {
         }
     }
 
-    /** Trả (link video, mime, link vtt, link srt) cho TV [loai]. TT5, TT6 */
-    fun chuanBi(ctx: Context, loai: String, id: String, goc: String, dich: String, phuDe: Boolean): Array<String?>? {
-        var link: String; var mime: String
+    class ChuanBi(val link: String, val mime: String, val vtt: String?, val srt: String?, val taoLink: ((Long) -> String)? = null)
+
+    /** TT5, TT6, TT8 */
+    fun chuanBi(ctx: Context, loai: String, id: String, goc: String, dich: String, phuDe: Boolean, ms: Long): ChuanBi? {
+        var link: String; var mime: String; var taoLink: ((Long) -> String)? = null
         if (KhoTep.laTep(id)) {
             val t = KhoTep.lay(ctx, id) ?: return null
             link = KhoTep.linkTv(ctx, t); mime = KetRieng.mime(t.ten)
@@ -232,6 +237,18 @@ object TruyenTv {
                 val lt = MayChu.choTv(MayChu.dangKy("y/$id/t") { chuyenTiep(tg.url) })
                 val mpd = TvThuan.gopMpd(h.dash, tg.dash, lh, lt)
                 link = MayChu.choTv(MayChu.dangKy("y/$id.mpd") { NguonChu(mpd, "application/dash+xml") }); mime = "application/dash+xml"
+            } else if (loai == "dlna" && ph.hinhAvc != null && ph.tiengAac != null) {
+                val ha = ph.hinhAvc.url; val ta = ph.tiengAac.url
+                val tao = { tu: Long ->
+                    MayChu.choTv(MayChu.dangKy("y/$id/ts$tu.ts") {
+                        object : NguonPhat {
+                            override val kichThuoc = -1L
+                            override val mime = "video/mp2t"
+                            override fun mo(tu2: Long) = TsGhep(ha, ta, tu, mapOf("User-Agent" to NguonYoutube.UA)).mo()
+                        }
+                    })
+                }
+                taoLink = tao; link = tao(ms); mime = "video/mp2t"
             } else {
                 val g = ph.gop ?: return null
                 link = MayChu.choTv(MayChu.dangKy("y/$id/g") { chuyenTiep(g.url) }); mime = "video/mp4"
@@ -249,14 +266,27 @@ object TruyenTv {
                 srt = MayChu.choTv(MayChu.dangKy("p/$id.srt") { NguonChu(s2, "application/x-subrip; charset=utf-8") })
             }
         }
-        return arrayOf(link, mime, vtt, srt)
+        return ChuanBi(link, mime, vtt, srt, taoLink)
     }
 
     // ---------- phát ----------
     /** link: video (http, TV mở được); vtt/srt: phụ đề (có thể null). */
-    fun phat(ma: String, ten: String, link: String, mime: String, vtt: String?, srt: String?, ms: Long): String {
+    @Volatile private var taoLinkDlna: ((Long) -> String)? = null
+    @Volatile private var lechDlna = 0L
+    @Volatile private var tenDlna = ""; @Volatile private var srtDlna: String? = null
+
+    /** TT9: giờ đang chiếu trên TV (đoán tiếp giữa hai lần hỏi), -1 = không phát lên TV. */
+    @Volatile private var msTv = -1L; @Volatile private var lucTv = 0L; @Volatile private var chayTv = false
+    fun gioTv(): Long = if (msTv < 0) -1 else msTv + (if (chayTv) android.os.SystemClock.elapsedRealtime() - lucTv else 0)
+    fun dangChayTv() = msTv >= 0 && chayTv
+    private fun ghiGio(ms: Long, chay: Boolean) { msTv = ms; chayTv = chay; lucTv = android.os.SystemClock.elapsedRealtime() }
+
+    fun phat(ma: String, ten: String, cb: ChuanBi, ms: Long): String = phat(ma, ten, cb.link, cb.mime, cb.vtt, cb.srt, ms, cb.taoLink)
+
+    fun phat(ma: String, ten: String, link: String, mime: String, vtt: String?, srt: String?, ms: Long, taoLink: ((Long) -> String)? = null): String {
         val tv = ds[ma] ?: return "khongThay"
         ngat()
+        taoLinkDlna = taoLink; lechDlna = if (taoLink != null) ms else 0; tenDlna = ten; srtDlna = srt
         tt = mapOf("dang" to true, "ma" to ma, "ten" to tv.ten, "loai" to tv.loai, "noi" to true)
         return try {
             if (tv.loai == "cast") {
@@ -267,11 +297,11 @@ object TruyenTv {
                 dlnaLenh(tv, "Stop", emptyList())
                 dlnaLenh(tv, "SetAVTransportURI", listOf("CurrentURI" to link, "CurrentURIMetaData" to TvThuan.didl(ten, link, mime, srt)))
                 dlnaLenh(tv, "Play", listOf("Speed" to "1"))
-                if (ms > 3000) { Thread.sleep(1500); dlnaLenh(tv, "Seek", listOf("Unit" to "REL_TIME", "Target" to TvThuan.gioDlna(ms))) }
+                if (ms > 3000 && taoLink == null) { Thread.sleep(1500); dlnaLenh(tv, "Seek", listOf("Unit" to "REL_TIME", "Target" to TvThuan.gioDlna(ms))) }
                 batNhipDlna(tv)
             }
             NhatKy.tt("Phát lên TV (${tv.loai}) từ ${ms / 1000}s")
-            tt = tt + ("noi" to false)
+            tt = tt + ("noi" to false); ghiGio(ms, true)
             "ok"
         } catch (e: Throwable) { NhatKy.loi("Phát lên TV", e); tt = mapOf("dang" to false, "loi" to "khongNoi"); "khongNoi" }
     }
@@ -284,7 +314,16 @@ object TruyenTv {
                     when (l) {
                         "chay" -> dlnaLenh(tv, "Play", listOf("Speed" to "1"))
                         "dung" -> dlnaLenh(tv, "Pause", emptyList())
-                        "tua" -> dlnaLenh(tv, "Seek", listOf("Unit" to "REL_TIME", "Target" to TvThuan.gioDlna(ms)))
+                        "tua" -> {
+                            val tao = taoLinkDlna
+                            if (tao != null) {                                                                     // TT8: luồng ghép không tua được → mở lại từ giây mới
+                                val l = tao(ms); lechDlna = ms
+                                dlnaLenh(tv, "Stop", emptyList())
+                                dlnaLenh(tv, "SetAVTransportURI", listOf("CurrentURI" to l, "CurrentURIMetaData" to TvThuan.didl(tenDlna, l, "video/mp2t", srtDlna)))
+                                dlnaLenh(tv, "Play", listOf("Speed" to "1"))
+                            } else dlnaLenh(tv, "Seek", listOf("Unit" to "REL_TIME", "Target" to TvThuan.gioDlna(ms)))
+                            ghiGio(ms, chayTv)
+                        }
                     }
                 }
             } catch (e: Throwable) { NhatKy.loi("Lệnh TV $l", e) }
@@ -294,11 +333,15 @@ object TruyenTv {
     fun ngat() {
         cast?.dong(); cast = null
         dlna?.let { tv -> Thread { try { dlnaLenh(tv, "Stop", emptyList()) } catch (_: Throwable) {} }.start() }
-        dlna = null; nhipDlna?.interrupt(); nhipDlna = null
+        dlna = null; nhipDlna?.interrupt(); nhipDlna = null; taoLinkDlna = null; msTv = -1
         tt = mapOf("dang" to false)
     }
 
-    fun trangThai(): Map<String, Any?> = cast?.let { tt + it.tt } ?: tt
+    fun trangThai(): Map<String, Any?> {
+        val m = cast?.let { tt + it.tt } ?: tt
+        if (m["dang"] == true && m["ms"] is Long) ghiGio(m["ms"] as Long, m["chay"] == true)                 // TT9
+        return m
+    }
 
     private fun batNhipDlna(tv: Tv) {
         nhipDlna = Thread {
@@ -306,7 +349,7 @@ object TruyenTv {
             while (!Thread.currentThread().isInterrupted && dlna == tv) {
                 try {
                     val r = dlnaLenh(tv, "GetPositionInfo", emptyList())
-                    val ms = TvThuan.msDlna(Regex("<RelTime>(.*?)</RelTime>").find(r)?.groupValues?.get(1))
+                    val ms = lechDlna + TvThuan.msDlna(Regex("<RelTime>(.*?)</RelTime>").find(r)?.groupValues?.get(1))
                     val tong = TvThuan.msDlna(Regex("<TrackDuration>(.*?)</TrackDuration>").find(r)?.groupValues?.get(1))
                     val ti = dlnaLenh(tv, "GetTransportInfo", emptyList())
                     val st = Regex("<CurrentTransportState>(.*?)</CurrentTransportState>").find(ti)?.groupValues?.get(1) ?: ""

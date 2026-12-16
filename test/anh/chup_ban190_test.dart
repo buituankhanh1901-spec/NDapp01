@@ -12,6 +12,7 @@ import 'package:dich_song_ngu/man_thu_vien.dart';
 import 'package:dich_song_ngu/phien_phat.dart';
 import 'package:dich_song_ngu/youtube.dart';
 import '../trang_xem_k_test.dart' show KhungNet;
+import '../trinh_phat_test.dart' show KhungGia, pdGia;
 import 'chup_test.dart' show napPhong;
 
 void main() {
@@ -106,6 +107,23 @@ void main() {
       await t.scrollUntilVisible(find.byKey(const Key('ccHdr')), 200, scrollable: find.ancestor(of: find.byKey(const Key('ccHdr')), matching: find.byType(Scrollable)).first);
       await t.pumpAndSettle();
       await expectLater(man, matchesGoldenFile('b190_${ten}_giaima.png'));
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 2));
+      PhienPhat.ban.dong();
+      // 1.9.1: phụ đề trên hình ở màn dọc
+      await PhienPhat.ban.datPdTrenHinh(true);
+      await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, home: ManHinhPhat(pd: pdGia(12), video: const VideoYt(id: 'GJLlxj_dtq8', ten: 'Vì sao bầu trời có màu xanh?', kenh: 'Kênh khoa học'), taoKhung: KhungNet.tao)));
+      await t.pumpAndSettle();
+      KhungGia.cuoi!.vt.add(10500);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+      for (var i = 0; i < 3 && find.byKey(const Key('cuChiPhuDeDoc')).evaluate().isEmpty; i++) {
+        await t.tapAt(t.getTopRight(find.byKey(const ValueKey('khungVideo'))) + Offset(-20, t.getSize(find.byKey(const ValueKey('khungVideo'))).height * 0.45));
+        await t.pump(const Duration(milliseconds: 600));
+      }
+      await t.pump(const Duration(milliseconds: 300));
+      await expectLater(man, matchesGoldenFile('b190_${ten}_pdtren.png'));
+      await PhienPhat.ban.datPdTrenHinh(false);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));
       PhienPhat.ban.dong();

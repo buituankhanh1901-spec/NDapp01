@@ -98,6 +98,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   double _pdNang = 0; // phụ đề trên video (xem ngang): đã kéo lên bao nhiêu px so với chỗ mặc định
   bool _keoPd = false;
   double _pdNangLuc = 0;
+  double _pdNangDoc = 0, _pdNangDocLuc = 0; // 1.9.1: phụ đề trên hình ở màn dọc
   int _nhay = 0; // vừa vuốt nhảy câu: -1 câu trước, 1 câu sau (hiện giờ của câu giữa màn)
   Timer? _nhayHen;
   static bool _daHoi4g = false;
@@ -881,6 +882,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
       final am = (p.getDouble('amLuongVideo') ?? 100).clamp(0.0, 200.0);
       final hai = p.getBool('phuDeHaiDong') ?? false;
       final nang = p.getDouble('pdNangNgang') ?? 0;
+      final nangDoc = p.getDouble('pdNangDoc') ?? 0;
       if (!mounted) return;
       setState(() {
         _haiDong = hai;
@@ -888,6 +890,8 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         _amLuong = am;
         _pdNang = nang;
         _pdNangLuc = nang;
+        _pdNangDoc = nangDoc;
+        _pdNangDocLuc = nangDoc;
       });
       _khung.datAmLuong(am.round());
       HopDen.ghi('TT', 'Kiểu phát ${k.name}, tiếng video ${am.round()}%');
@@ -1279,6 +1283,14 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                       value: _pp.phuDeBat,
                       onChanged: (b) => _pp.datPhuDe(b),
                     ),
+                    if (_pp.phuDeBat)
+                      SwitchListTile(
+                        key: const Key('ccPdTrenHinh'), // 1.9.1: phụ đề nằm trên hình ở màn dọc
+                        contentPadding: const EdgeInsets.only(left: 58, right: 16),
+                        title: const Text(Chu.pdTrenHinh, style: TextStyle(fontSize: 14.5, color: MauRap.chuPhu)),
+                        value: _pp.pdTrenHinh,
+                        onChanged: (b) => _pp.datPdTrenHinh(b),
+                      ),
                     // A6: độ nét đúng những gì video có (cao nhất trước) + Tự động
                     if (_khung is CoDoNet && (_khung as CoDoNet).doNet.isNotEmpty) ...[
                       tieuDe(Icons.high_quality_outlined, Chu.kDoNet),
@@ -1824,6 +1836,22 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()], shadows: [Shadow(blurRadius: 4)])))),
       ],
+      if (_pp.pdTrenHinh && !_tvDang && !_hienNut) // 1.9.1 (ẩn khi đang hiện nút để không đè nút): phụ đề trên hình ở màn dọc — giữ rồi kéo, vuốt ngang nhảy câu
+        Positioned.fill(child: LayoutBuilder(builder: (_, c) => Stack(children: [
+              AnimatedPositioned(
+                duration: Duration(milliseconds: _keoPd ? 0 : 200),
+                left: 12,
+                right: 12,
+                bottom: 8 + _pdNangDoc,
+                child: _cuChiPhuDe(
+                    DecoratedBox(
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(6)),
+                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: _phuDeTren(co: 14, choPhepHai: false))),
+                    doc: true,
+                    caoKhung: c.maxHeight),
+              ),
+              if (_nhay != 0) Center(child: IgnorePointer(child: _nhanNhay())),
+            ]))),
       if (_chop) _lopChop(),
     ]);
   }
@@ -1906,35 +1934,47 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         IconButton(key: const Key('nutVideoKeNgang'), tooltip: Chu.videoKe, color: Colors.white, icon: const Icon(Icons.skip_next_rounded), onPressed: _bamKe),
       Text('${gioPhut(_ms)} / ${gioPhut(_tongMs)}',
           style: const TextStyle(color: MauRap.chu, fontSize: 13)),
-      const Spacer(),
-      IconButton(
-          key: const Key('nutDichNgang'),
-          tooltip: Chu.nutDich,
-          color: _db.dangDich(_pd.id) || _vi.isNotEmpty
-              ? Mau.nhanSang
-              : Colors.white,
-          icon: const Icon(Icons.translate),
-          onPressed: _bamDich),
-      _nutTv(),
-      _nutChup(),
-      _nutCC(),
-      _nutBanhRang(),
-      _nutKhoa(),
-      TextButton.icon(
-        key: const Key('nutHaiDong'),
-        onPressed: _doiHaiDong,
-        style: TextButton.styleFrom(foregroundColor: Colors.white),
-        icon: Icon(_haiDong ? Icons.subtitles : Icons.subtitles_outlined),
-        label: Text(_haiDong ? '2' : '1',
-            semanticsLabel: _haiDong ? Chu.haiDong : Chu.motDong,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
+      // 1.9.1: máy nhỏ nằm ngang không đủ chỗ cho mọi nút → hàng nút bên phải vuốt ngang được, không tràn
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: SingleChildScrollView(
+            key: const Key('hangNutNgang'),
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                    key: const Key('nutDichNgang'),
+                    tooltip: Chu.nutDich,
+                    color: _db.dangDich(_pd.id) || _vi.isNotEmpty
+                        ? Mau.nhanSang
+                        : Colors.white,
+                    icon: const Icon(Icons.translate),
+                    onPressed: _bamDich),
+                _nutTv(),
+                _nutChup(),
+                _nutCC(),
+                _nutBanhRang(),
+                _nutKhoa(),
+                TextButton.icon(
+                  key: const Key('nutHaiDong'),
+                  onPressed: _doiHaiDong,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  icon: Icon(_haiDong ? Icons.subtitles : Icons.subtitles_outlined),
+                  label: Text(_haiDong ? '2' : '1',
+                      semanticsLabel: _haiDong ? Chu.haiDong : Chu.motDong,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                IconButton(
+                    key: const Key('nutThoatNgang'),
+                    tooltip: Chu.thoatNgang,
+                    color: Colors.white,
+                    icon: const Icon(Icons.fullscreen_exit),
+                    onPressed: _raNgang),
+            ]),
+          ),
+        ),
       ),
-      IconButton(
-          key: const Key('nutThoatNgang'),
-          tooltip: Chu.thoatNgang,
-          color: Colors.white,
-          icon: const Icon(Icons.fullscreen_exit),
-          onPressed: _raNgang),
     ]);
     if (!goc) {
       // trình phát chính thức: phụ đề và nút nằm ngoài khung video (quy định YouTube)

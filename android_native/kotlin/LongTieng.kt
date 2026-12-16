@@ -333,19 +333,21 @@ object LongTieng {
 
     private fun buoc() {
         val p = TrinhPhatGoc.player ?: return
-        val pos = p.currentPosition
+        val gioTv = TruyenTv.gioTv()                                     // 1.9.1: đang phát lên TV → giọng theo giờ TV, máy đã tạm dừng
+        val pos = if (gioTv >= 0) gioTv else p.currentPosition
+        val dangChay = if (gioTv >= 0) TruyenTv.dangChayTv() else p.isPlaying
         val bayGio = SystemClock.elapsedRealtime()
-        val tv = p.playbackParameters.speed
+        val tv = if (gioTv >= 0) 1f else p.playbackParameters.speed
         viTriNho = pos; tocNho = tv
         // L1 + L21: phát hiện tua (trình phát báo, hoặc vị trí nhảy khác hẳn đồng hồ — kể cả lúc đang đệm)
         val bao = tuaBao; tuaBao = false
-        if (TuNoi.coTua(bao, viTriTruoc, bayGio - lucTruoc, tv, p.isPlaying, pos)) {
+        if (TuNoi.coTua(bao, viTriTruoc, bayGio - lucTruoc, tv, dangChay, pos)) {
             dungKhuc(nhanh = true); daQua.clear(); choKh = ""; soTua++
-            NhatKy.tt("Lồng tiếng: tua ${TuNoi.gio(viTriTruoc)} → ${TuNoi.gio(pos)}${if (p.isPlaying) "" else " (đang đệm)"}")
+            NhatKy.tt("Lồng tiếng: tua ${TuNoi.gio(viTriTruoc)} → ${TuNoi.gio(pos)}${if (dangChay) "" else " (đang đệm)"}")
         }
         viTriTruoc = pos; lucTruoc = bayGio
         val dp = dangPhat
-        if (!p.isPlaying) { dp?.tr?.let { if (it.playState == AudioTrack.PLAYSTATE_PLAYING) it.pause() }; haGoc(false); return }   // L5
+        if (!dangChay) { dp?.tr?.let { if (it.playState == AudioTrack.PLAYSTATE_PLAYING) it.pause() }; haGoc(false); return }   // L5
         if (dp != null) {
             if (dp.tr.playState == AudioTrack.PLAYSTATE_PAUSED) dp.tr.play()
             if (dp.tr.playbackHeadPosition >= dp.soMau - 1) dungKhuc(nhanh = false)

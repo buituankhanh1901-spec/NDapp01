@@ -101,13 +101,28 @@ class ThuVienApi {
     return id;
   }
 
-  /// Trình chọn file của máy (Drive và nơi khác). null = huỷ.
-  static Future<({String id, String ten, String nhan})?> chonTep() async {
+  /// Trình chọn file của máy (Drive và nơi khác), chọn được nhiều file. Rỗng = huỷ.
+  static Future<List<({String id, String ten, String nhan})>> chonTep() async {
     final r = await _goi<Map>('tepChon');
-    if (r == null || r['id'] == null) return null;
-    uriCua['${r['id']}'] = '${r['uri']}';
-    return (id: '${r['id']}', ten: '${r['ten']}', nhan: '${r['nhan']}');
+    if (r == null || r['id'] == null) return const [];
+    final ds = (r['ds'] as List?) ?? [r];
+    return [
+      for (final m in ds)
+        () {
+          uriCua['${m['id']}'] = '${m['uri']}';
+          return (id: '${m['id']}', ten: '${m['ten']}', nhan: '${m['nhan']}');
+        }()
+    ];
   }
+
+  /// 1.9.1: file đã mở theo nhãn (vd "Google Drive"), mới nhất trước.
+  static Future<List<({String id, String ten, String uri})>> dsNhan(String nhan) async => [
+        for (final m in (await _goi<List>('tepDsNhan', {'nhan': nhan}) ?? const []))
+          () {
+            uriCua['${m['id']}'] = '${m['uri']}';
+            return (id: '${m['id']}', ten: '${m['ten']}', uri: '${m['uri']}');
+          }()
+      ];
 
   // ---- dịch file ----
   static Future<String> dich(String id, int ms, String khoa, String dich) async => await _goi<String>('tepDich', {'id': id, 'ms': ms, 'khoa': khoa, 'dich': dich}) ?? 'loi';

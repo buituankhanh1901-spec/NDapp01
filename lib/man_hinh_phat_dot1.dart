@@ -384,31 +384,33 @@ extension _Dot1 on _ManHinhPhatState {
   }
 
   // ---------- Đ12: cử chỉ trên phụ đề (xem ngang) ----------
-  Widget _cuChiPhuDe(Widget pd) => GestureDetector(
-        key: const Key('cuChiPhuDe'),
+  /// Đ12 (+1.9.1 màn dọc): [doc] = phụ đề trên hình ở màn dọc (vị trí nhớ riêng, không lên quá 60% khung video).
+  Widget _cuChiPhuDe(Widget pd, {bool doc = false, double caoKhung = 0}) => GestureDetector(
+        key: Key(doc ? 'cuChiPhuDeDoc' : 'cuChiPhuDe'),
         behavior: HitTestBehavior.translucent,
         onLongPressStart: (_) {
           HopDen.thaoTac('Giữ phụ đề để kéo');
           _datK(() => _keoPd = true);
         },
-        onLongPressMoveUpdate: (d) => _datK(() => _pdNang = gioiHanNang(_pdNangLuc - d.offsetFromOrigin.dy, MediaQuery.sizeOf(context).height)),
+        onLongPressMoveUpdate: (d) => _datK(() {
+          if (doc) {
+            _pdNangDoc = (_pdNangDocLuc - d.offsetFromOrigin.dy).clamp(-8.0, caoKhung * 0.6);
+          } else {
+            _pdNang = gioiHanNang(_pdNangLuc - d.offsetFromOrigin.dy, MediaQuery.sizeOf(context).height);
+          }
+        }),
         onLongPressEnd: (_) {
           _datK(() => _keoPd = false);
-          _pdNangLuc = _pdNang;
-          SharedPreferences.getInstance().then((p) => p.setDouble('pdNangNgang', _pdNang)).catchError((_) => true);
-          HopDen.thaoTac('Đặt phụ đề cao thêm ${_pdNang.round()}px');
+          if (doc) {
+            _pdNangDocLuc = _pdNangDoc;
+          } else {
+            _pdNangLuc = _pdNang;
+          }
+          final v = doc ? _pdNangDoc : _pdNang;
+          SharedPreferences.getInstance().then((p) => p.setDouble(doc ? 'pdNangDoc' : 'pdNangNgang', v)).catchError((_) => true);
+          HopDen.thaoTac('Đặt phụ đề cao thêm ${v.round()}px${doc ? ' (dọc)' : ''}');
         },
-        onHorizontalDragEnd: (d) {
-          final v = d.primaryVelocity ?? 0;
-          if (v.abs() < 200 || _ds.isEmpty) return;
-          final huong = v < 0 ? 1 : -1; // vuốt sang trái = câu sau
-          final i = (cauDangNoi(_ds, _msPd) + huong).clamp(0, _ds.length - 1);
-          HopDen.thaoTac('Vuốt phụ đề → ${huong > 0 ? 'câu sau' : 'câu trước'}');
-          _tua(i, huong > 0 ? 'vuốt câu sau' : 'vuốt câu trước');
-          _nhayHen?.cancel();
-          _datK(() => _nhay = huong);
-          _nhayHen = Timer(const Duration(milliseconds: 700), () => _datK(() => _nhay = 0));
-        },
+        onHorizontalDragEnd: _vuotNhayCau,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           decoration: BoxDecoration(
@@ -419,6 +421,22 @@ extension _Dot1 on _ManHinhPhatState {
           child: pd,
         ),
       );
+
+  /// Vuốt ngang → câu trước / câu sau (dùng chung cho phụ đề trên hình, Rạp phim, Câu to).
+  void _vuotNhayCau(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 200 || _ds.isEmpty) return;
+    final huong = v < 0 ? 1 : -1; // vuốt sang trái = câu sau
+    final i = (cauDangNoi(_ds, _msPd) + huong).clamp(0, _ds.length - 1);
+    HopDen.thaoTac('Vuốt phụ đề → ${huong > 0 ? 'câu sau' : 'câu trước'}');
+    _tua(i, huong > 0 ? 'vuốt câu sau' : 'vuốt câu trước');
+    _nhayHen?.cancel();
+    _datK(() => _nhay = huong);
+    _nhayHen = Timer(const Duration(milliseconds: 700), () => _datK(() => _nhay = 0));
+  }
+
+  /// 1.9.1: bọc Rạp phim / Câu to ở màn dọc để vuốt ngang nhảy câu.
+  Widget _vuotNhay(Widget con) => GestureDetector(key: const Key('vuotNhayCau'), behavior: HitTestBehavior.translucent, onHorizontalDragEnd: _vuotNhayCau, child: con);
 
   Widget _nhanNhay() => Container(
         key: const Key('nhanNhay'),

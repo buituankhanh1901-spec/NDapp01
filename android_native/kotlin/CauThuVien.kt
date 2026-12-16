@@ -35,7 +35,8 @@ class CauThuVien(private val a: Activity) {
             "tvThuMuc" -> nen(r) { ThuVien.thuMuc(a) }
             "tvVideo" -> nen(r) { ThuVien.video(a, c.argument<String>("thuMuc")) }
             "tepDangKy" -> r.success(KhoTep.dangKy(a, c.argument("uri") ?: "", c.argument("ten") ?: "", c.argument("nhan") ?: ""))
-            "tepChon" -> chonTep(r)                                                              // Drive và nơi khác
+            "tepChon" -> chonTep(r)                                                              // Drive và nơi khác (chọn được nhiều file)
+            "tepDsNhan" -> r.success(KhoTep.dsNhan(a, c.argument("nhan") ?: ""))
             // ---- dịch file ----
             "tepDich" -> {
                 val id = c.argument<String>("id") ?: ""
@@ -81,8 +82,9 @@ class CauThuVien(private val a: Activity) {
                 val ma = c.argument<String>("ma") ?: ""
                 val loai = TruyenTv.ds[ma]?.loai ?: return@nen "khongThay"
                 val id = c.argument<String>("id") ?: ""
-                val l = TruyenTv.chuanBi(a, loai, id, c.argument("goc") ?: "en", c.argument("dich") ?: "vi", c.argument<Boolean>("phuDe") != false) ?: return@nen "khongPhatDuoc"
-                TruyenTv.phat(ma, c.argument("ten") ?: "", l[0]!!, l[1]!!, l[2], l[3], (c.argument<Number>("ms") ?: 0).toLong())
+                val ms = (c.argument<Number>("ms") ?: 0).toLong()
+                val l = TruyenTv.chuanBi(a, loai, id, c.argument("goc") ?: "en", c.argument("dich") ?: "vi", c.argument<Boolean>("phuDe") != false, ms) ?: return@nen "khongPhatDuoc"
+                TruyenTv.phat(ma, c.argument("ten") ?: "", l, ms)
             }
             "tvLenh" -> { TruyenTv.lenh(c.argument("lenh") ?: "", (c.argument<Number>("ms") ?: 0).toLong()); r.success(null) }
             "tvNgat" -> { TruyenTv.ngat(); r.success(null) }
@@ -95,6 +97,7 @@ class CauThuVien(private val a: Activity) {
     // ---------- chọn file (CT3) ----------
     private fun chonTep(r: MethodChannel.Result) {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         try { choTep?.success(mapOf("huy" to true)); choTep = r; @Suppress("DEPRECATION") a.startActivityForResult(i, MA_TEP) }
         catch (e: Throwable) { NhatKy.loi("Chọn video", e); choTep = null; r.success(mapOf("loi" to "khongMo")) }
@@ -150,13 +153,19 @@ class CauThuVien(private val a: Activity) {
             MA_XOA -> { choXoa?.invoke(kq == Activity.RESULT_OK); choXoa = null }
             MA_TEP -> {
                 val r = choTep; choTep = null
-                val u = d?.data
-                if (kq != Activity.RESULT_OK || u == null) { r?.success(mapOf("huy" to true)); return true }
-                try { a.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Throwable) {}
-                var ten = "video"
-                try { a.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) ten = it.getString(0) ?: ten } } catch (_: Throwable) {}
-                val nhan = if (u.authority?.contains("google.android.apps.docs") == true) "Google Drive" else "File đã chọn"
-                r?.success(mapOf("id" to KhoTep.dangKy(a, u.toString(), ten, nhan), "ten" to ten, "nhan" to nhan, "uri" to u.toString()))
+                val ds = ArrayList<Uri>()
+                d?.clipData?.let { cd -> for (i in 0 until cd.itemCount) cd.getItemAt(i).uri?.let { ds += it } }
+                if (ds.isEmpty()) d?.data?.let { ds += it }
+                if (kq != Activity.RESULT_OK || ds.isEmpty()) { r?.success(mapOf("huy" to true)); return true }
+                val ra = ds.map { u ->
+                    try { a.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Throwable) {}
+                    var ten = "video"
+                    try { a.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) ten = it.getString(0) ?: ten } } catch (_: Throwable) {}
+                    val nhan = if (u.authority?.contains("google.android.apps.docs") == true) "Google Drive" else "File đã chọn"
+                    mapOf("id" to KhoTep.dangKy(a, u.toString(), ten, nhan), "ten" to ten, "nhan" to nhan, "uri" to u.toString())
+                }
+                NhatKy.tt("Chọn ${ra.size} file")
+                r?.success(ra.first() + ("ds" to ra))
             }
             else -> return false
         }

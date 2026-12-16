@@ -92,6 +92,7 @@ class OThuVien extends StatefulWidget {
 class _OThuVienState extends State<OThuVien> {
   int? _soVideo;
   int _soMay = 0;
+  int _soDrive = 0;
 
   @override
   void initState() {
@@ -101,20 +102,15 @@ class _OThuVienState extends State<OThuVien> {
 
   Future<void> _nap() async {
     final may = await ThuVienApi.dsMay();
+    final dr = await ThuVienApi.dsNhan(Chu.googleDrive);
     int? so;
     if (await ThuVienApi.coQuyen()) so = (await ThuVienApi.thuMuc()).tong;
-    if (mounted) setState(() => (_soMay = may.length, _soVideo = so));
+    if (mounted) setState(() => (_soMay = may.length, _soVideo = so, _soDrive = dr.length));
   }
 
   Future<void> _di(Widget man) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: chuDeToi(), child: man)));
     _nap();
-  }
-
-  Future<void> _drive() async {
-    HopDen.thaoTac('Thư viện: chọn file (Drive)');
-    final r = await ThuVienApi.chonTep();
-    if (r != null && mounted) await moTep(context, id: r.id, ten: r.ten, nhan: r.nhan, dich: widget.dich);
   }
 
   Widget _o(String khoa, IconData ic, String ten, String phu, VoidCallback bam, {bool tim = false}) => Expanded(
@@ -156,12 +152,78 @@ class _OThuVienState extends State<OThuVien> {
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            _o('oDrive', Icons.add_to_drive, Chu.googleDrive, Chu.chonFile, _drive),
+            _o('oDrive', Icons.add_to_drive, Chu.googleDrive, _soDrive > 0 ? '$_soDrive file' : Chu.chonFile, () => _di(ManDrive(dich: widget.dich))),
             const SizedBox(width: 10),
             _o('oRiengTu', Icons.lock_outline, Chu.riengTu, Chu.daKhoa, () => _di(ManRiengTu(dich: widget.dich)), tim: true),
           ]),
         ]),
       );
+}
+
+// ---------------- Google Drive (1.9.1) ----------------
+/// File đã mở từ Drive (trình chọn file của máy, chọn được nhiều file) — mở lại không cần chọn lại.
+class ManDrive extends StatefulWidget {
+  final String dich;
+  const ManDrive({super.key, this.dich = 'vi'});
+  @override
+  State<ManDrive> createState() => _ManDriveState();
+}
+
+class _ManDriveState extends State<ManDrive> {
+  List<({String id, String ten, String uri})>? _ds;
+  @override
+  void initState() {
+    super.initState();
+    _nap();
+  }
+
+  Future<void> _nap() async {
+    final d = await ThuVienApi.dsNhan(Chu.googleDrive);
+    if (mounted) setState(() => _ds = d);
+  }
+
+  Future<void> _them() async {
+    HopDen.thaoTac('Drive: chọn file');
+    final ds = await ThuVienApi.chonTep();
+    if (!mounted || ds.isEmpty) return;
+    if (ds.length == 1) await moTep(context, id: ds.first.id, ten: ds.first.ten, nhan: ds.first.nhan, dich: widget.dich);
+    _nap();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = _ds;
+    return Scaffold(
+      backgroundColor: MauK.nen,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _dauMan(context, Chu.googleDrive, phai: [IconButton(key: const Key('nutThemDrive'), tooltip: Chu.themTuDrive, icon: const Icon(Icons.add), onPressed: _them)]),
+        Expanded(
+          child: ds == null
+              ? const SizedBox.shrink()
+              : ds.isEmpty
+                  ? Center(
+                      child: FilledButton.icon(
+                        key: const Key('nutThemDriveTo'),
+                        style: FilledButton.styleFrom(backgroundColor: MauK.chu, foregroundColor: MauK.nen, minimumSize: const Size(200, 48), shape: const StadiumBorder()),
+                        onPressed: _them,
+                        icon: const Icon(Icons.add_to_drive),
+                        label: const Text(Chu.themTuDrive, style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    )
+                  : ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16), children: [
+                      for (final f in ds)
+                        ListTile(
+                          key: Key('drive_${f.id}'),
+                          minVerticalPadding: 10,
+                          leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: MauK.the2, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.movie_outlined, color: MauK.phu)),
+                          title: Text(f.ten, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: MauK.chu)),
+                          onTap: () => moTep(context, id: f.id, ten: f.ten, nhan: Chu.googleDrive, dich: widget.dich),
+                        ),
+                    ]),
+        ),
+      ]),
+    );
+  }
 }
 
 // ---------------- Trong máy ----------------
@@ -649,9 +711,11 @@ class _ManRiengTuState extends State<ManRiengTu> {
   }
 
   Future<void> _themTuMay() async {
-    final r = await ThuVienApi.chonTep();
-    final uri = r == null ? null : ThuVienApi.uriCua[r.id];
-    if (r != null && uri != null && mounted) _chepVao(uri, r.ten);
+    for (final r in await ThuVienApi.chonTep()) {
+      final uri = ThuVienApi.uriCua[r.id];
+      if (uri == null || !mounted) continue;
+      await _chepVao(uri, r.ten);
+    }
   }
 
   Future<void> _menu(MucRieng m) async {

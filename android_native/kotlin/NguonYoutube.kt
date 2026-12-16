@@ -231,7 +231,8 @@ object NguonYoutube {
     /** Một luồng đã chọn. dash = bản kê DASH tự dựng (tua nhanh, không bị bóp tốc độ); null = phát thẳng url. */
     data class Luong(val url: String, val dash: String?, val moTa: String)
     data class Phat(val id: String, val ten: String, val kenh: String, val giay: Long, val anh: String, val hinh: Luong?, val tieng: Luong?, val gop: Luong?,
-                    val doNet: List<Int> = emptyList(), val cao: Int = 0, val hls: String? = null) {
+                    val doNet: List<Int> = emptyList(), val cao: Int = 0, val hls: String? = null,
+                    val hinhAvc: Luong? = null, val tiengAac: Luong? = null) {   // 1.9.1: TV DLNA ghép TS (H.264 + AAC)
         fun moTa() = "hình ${hinh?.moTa ?: "-"}, tiếng ${tieng?.moTa ?: "-"}, gộp ${gop?.moTa ?: "-"}"
     }
 
@@ -414,7 +415,9 @@ object NguonYoutube {
         val p = Phat(id, i.name, i.uploaderName ?: "", g, anhNho(i.thumbnails),
             h?.let { Luong(it.content, dash(it, g), "${it.height}p ${it.format?.name ?: ""} ${it.codec ?: ""}".trim()) },
             t?.let { Luong(it.content, dash(it, g), "${it.averageBitrate}kbps ${it.format?.name ?: ""}") },
-            gop?.let { Luong(it.content, null, "${it.height}p") }, dsDoNet(i.videoOnlyStreams), h?.height ?: gop?.height ?: 0)
+            gop?.let { Luong(it.content, null, "${it.height}p") }, dsDoNet(i.videoOnlyStreams), h?.height ?: gop?.height ?: 0,
+            hinhAvc = chonHinhTai(i.videoOnlyStreams)?.let { Luong(it.content, null, "${it.height}p avc") },
+            tiengAac = chonTiengTai(i.audioStreams)?.let { Luong(it.content, null, "aac") })
         if ((p.hinh == null || p.tieng == null) && p.gop == null) throw IllegalStateException("không có luồng phát")   // Y4
         return p
     }

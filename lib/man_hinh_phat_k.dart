@@ -900,8 +900,8 @@ extension _TrangXemK on _ManHinhPhatState {
       _theTabK(),
       if (song && !_pp.phuDeBat) _phuDeTat(),
       if (song && _pp.phuDeBat) _hangKieuK(),
-      if (song && _pp.phuDeBat && _kieu == KieuPhat.b) _rapK(cao),
-      if (song && _pp.phuDeBat && _kieu == KieuPhat.c) _cauToK(),
+      if (song && _pp.phuDeBat && _kieu == KieuPhat.b) _vuotNhay(_rapK(cao)), // 1.9.1: vuốt ngang nhảy câu
+      if (song && _pp.phuDeBat && _kieu == KieuPhat.c) _vuotNhay(_cauToK()),
       if (song && _pp.phuDeBat && _kieu == KieuPhat.a && _ds.isNotEmpty) _oTimLoiK(),
       if (_theK == 'tomtat') _theTomTatK(),
       if (_theK == 'chuong') _theChuongK(),

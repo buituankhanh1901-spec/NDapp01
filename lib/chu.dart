@@ -666,4 +666,8 @@ class Chu {
   static const uuTienHdr = 'Ưu tiên HDR';
   static const canKhoaGroqTep = 'Dịch file cần khoá Groq (miễn phí) trong Cổng nối AI';
   static const khongCoTieng = 'File này không có tiếng';
+  // 1.9.1
+  static const pdTrenHinh = 'Phụ đề trên hình';
+  static const themTuDrive = 'Thêm từ Drive';
+  static const chuaCoFileDrive = 'Chưa mở file nào từ Drive';
 }

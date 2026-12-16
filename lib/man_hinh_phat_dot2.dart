@@ -227,8 +227,9 @@ extension _Dot2 on _ManHinhPhatState {
             the('HDR10+', k['hdr10p'] == true),
             the('Dolby Vision', k['dv'] == true && k['dvGiai'] == true),
             the('Dolby Atmos', k['atmos'] == true),
-            the('Dolby', k['dolby'] == true),
-            the('DTS', k['dts'] == true),
+            the('Dolby', k['dolby'] == true || k['dolbyMem'] == true), // 1.9.1: FFmpeg giải khi máy không có
+            the('TrueHD', k['truehd'] == true),
+            the('DTS', k['dts'] == true || k['dtsMem'] == true),
           ]),
         ),
     ];

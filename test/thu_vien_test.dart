@@ -12,6 +12,7 @@ import 'package:dich_song_ngu/phien_phat.dart';
 import 'package:dich_song_ngu/thu_vien.dart';
 import 'package:dich_song_ngu/youtube.dart';
 import 'trang_xem_k_test.dart' show KhungNet;
+import 'trinh_phat_test.dart' show KhungGia, pdGia;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -224,5 +225,55 @@ void main() {
     expect(PhienPhat.ban.giaiMa, 'mem');
     expect(goi.any((c) => c.method == 'pgGiaiMa' && (c.arguments as Map)['che'] == 'mem'), isTrue);
     await PhienPhat.ban.datGiaiMa('tu');
+  });
+
+  // ---------- 1.9.1 ----------
+  testWidgets('Drive: chưa có file → nút Thêm từ Drive; chọn nhiều file → hiện danh sách', (t) async {
+    var lan = 0;
+    tra['tepDsNhan'] = (MethodCall _) => lan == 0
+        ? <Object>[]
+        : [
+            {'id': 'tep_a', 'ten': 'a.mp4', 'uri': 'content://drive/a', 'luc': 2},
+            {'id': 'tep_b', 'ten': 'b.mkv', 'uri': 'content://drive/b', 'luc': 1},
+          ];
+    tra['tepChon'] = (MethodCall _) {
+      lan = 1;
+      return {
+        'id': 'tep_a', 'ten': 'a.mp4', 'nhan': 'Google Drive', 'uri': 'content://drive/a',
+        'ds': [
+          {'id': 'tep_a', 'ten': 'a.mp4', 'nhan': 'Google Drive', 'uri': 'content://drive/a'},
+          {'id': 'tep_b', 'ten': 'b.mkv', 'nhan': 'Google Drive', 'uri': 'content://drive/b'},
+        ]
+      };
+    };
+    await moMan(t, const ManDrive());
+    await bam(t, find.byKey(const Key('nutThemDriveTo')));
+    expect(find.text('a.mp4'), findsOneWidget);
+    expect(find.text('b.mkv'), findsOneWidget);
+    expect(ThuVienApi.uriCua['tep_b'], 'content://drive/b');
+  });
+
+  testWidgets('Phụ đề trên hình ở màn dọc: bật trong bánh răng → hiện, vuốt ngang nhảy câu', (t) async {
+    PhienPhat.ban.dong();
+    t.view.physicalSize = const Size(392, 1400) * 3;
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: ManHinhPhat(pd: pdGia(5), video: const VideoYt(id: 'GJLlxj_dtq8', ten: 'Video thử', kenh: 'Kênh'), taoKhung: KhungNet.tao)));
+    await t.pumpAndSettle();
+    KhungGia.cuoi!.vt.add(10500);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('cuChiPhuDeDoc')), findsNothing);
+    await PhienPhat.ban.datPdTrenHinh(true);
+    await t.pump();
+    for (var i = 0; i < 3 && find.byKey(const Key('cuChiPhuDeDoc')).evaluate().isEmpty; i++) {
+      await t.tapAt(t.getTopRight(find.byKey(const ValueKey('khungVideo'))) + Offset(-20, t.getSize(find.byKey(const ValueKey('khungVideo'))).height * 0.45)); // ẩn nút → hiện phụ đề trên hình
+      await t.pump(const Duration(milliseconds: 600));
+    }
+    expect(find.byKey(const Key('cuChiPhuDeDoc')), findsOneWidget);
+    await t.fling(find.byKey(const Key('cuChiPhuDeDoc')), const Offset(-200, 0), 1500);
+    await t.pump();
+    expect(KhungGia.cuoi!.daTua.last, 14000);
+    await t.pump(const Duration(seconds: 1));
+    await PhienPhat.ban.datPdTrenHinh(false);
   });
 }

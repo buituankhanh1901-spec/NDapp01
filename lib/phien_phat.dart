@@ -59,6 +59,7 @@ class PhienPhat extends ChangeNotifier {
   bool boIm = false;
   // 1.9.0: cách giải mã (tu | cung | mem), ưu tiên HDR — nhớ lâu
   String giaiMa = 'tu';
+  bool pdTrenHinh = false; // 1.9.1: phụ đề trên hình ở màn dọc
   bool uuTienHdr = true;
   int lechAm = 0;
   final Map<String, int> _lechPd = {};
@@ -107,6 +108,7 @@ class PhienPhat extends ChangeNotifier {
       _tocChung = tocDo;
       boIm = p.getBool('boIm') ?? false;
       giaiMa = p.getString('giaiMa') ?? 'tu';
+      pdTrenHinh = p.getBool('pdTrenHinh') ?? false;
       uuTienHdr = p.getBool('uuTienHdr') ?? true;
       lechAm = p.getInt('lechAm') ?? 0;
       tocRieng = docTocRieng(p.getString('tocRieng'));
@@ -447,6 +449,15 @@ class PhienPhat extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> datPdTrenHinh(bool bat) async {
+    pdTrenHinh = bat;
+    HopDen.thaoTac(bat ? 'Bật phụ đề trên hình' : 'Tắt phụ đề trên hình');
+    _bao();
+    try {
+      await (await SharedPreferences.getInstance()).setBool('pdTrenHinh', bat);
+    } catch (_) {}
+  }
+
   Future<void> datGiaiMa(String che) async {
     giaiMa = che;
     DongCoKenh.goi('pgGiaiMa', {'che': che});
@@ -588,6 +599,7 @@ class PhienPhat extends ChangeNotifier {
     lechAm = 0;
     giaiMa = 'tu';
     uuTienHdr = true;
+    pdTrenHinh = false;
     phuDeBat = true;
     canBang = false;
     hocTap = false;

@@ -33,6 +33,9 @@ package com.dichsongngu.dich_song_ngu
 //  G1 chọn cách giải mã: Tự động / Phần cứng (ưu tiên chip giải mã) / Phần mềm (chỉ bộ giải mã phần mềm của Android); đổi → nạp lại đúng chỗ
 //  G2 khả năng của máy: màn hình HDR10 / HLG / HDR10+ / Dolby Vision, tiếng Dolby (E-AC3, Atmos), DTS
 //  G3 phát file (trong máy, Drive, ổ mạng, Riêng tư) bằng mã tep_ → cùng màn phát, cùng nút
+//  G4 (1.9.1) tiếng Dolby (AC3, E-AC3, TrueHD) và DTS: máy không có bộ giải → FFmpeg giải bằng phần mềm (ra 2 loa / tai nghe)
+//  G5 (1.9.1) Dolby Vision hồ sơ 8 (có lớp HDR10 / HLG bên dưới): máy không có bộ giải DV → phát lớp HDR10 / HLG (media3 tự làm);
+//     hồ sơ 5 chỉ có trên máy có bộ giải DV thật (chưa có bộ giải mở nào làm được trên điện thoại)
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -92,6 +95,14 @@ object TrinhPhatGoc {
                 override fun buildAudioSink(c: Context, f: Boolean, pp: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                     androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c).setEnableFloatOutput(f).setEnableAudioTrackPlaybackParams(pp)
                         .setAudioProcessors(arrayOf(LechTieng)).build()
+                // G4 (1.9.1): máy không có bộ giải Dolby / DTS → giải bằng FFmpeg (phần mềm), đứng SAU bộ giải của máy
+                override fun buildAudioRenderers(c: Context, che: Int, sel: androidx.media3.exoplayer.mediacodec.MediaCodecSelector, lui: Boolean,
+                                                 sink: androidx.media3.exoplayer.audio.AudioSink, h: android.os.Handler,
+                                                 nghe: androidx.media3.exoplayer.audio.AudioRendererEventListener, ra: ArrayList<androidx.media3.exoplayer.Renderer>) {
+                    super.buildAudioRenderers(c, che, sel, lui, sink, h, nghe, ra)
+                    try { ra.add(io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer(h, nghe, sink)) }
+                    catch (e: Throwable) { NhatKy.loi("Nạp FFmpeg", e) }
+                }
             }.apply {
                 setEnableDecoderFallback(true)
                 setMediaCodecSelector { mime, an, ngam ->                                            // G1
@@ -225,6 +236,13 @@ object TrinhPhatGoc {
         kq["dolby"] = "audio/eac3" in ten || "audio/ac3" in ten
         kq["atmos"] = "audio/eac3-joc" in ten || "audio/ac4" in ten
         kq["dts"] = ten.any { it.startsWith("audio/vnd.dts") }
+        // G4: thứ máy không có thì FFmpeg giải được
+        val ff = try { io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary.isAvailable() } catch (_: Throwable) { false }
+        fun ffCo(m: String) = ff && try { io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary.supportsFormat(m) } catch (_: Throwable) { false }
+        kq["dtsMem"] = kq["dts"] != true && ffCo("audio/vnd.dts")
+        kq["dolbyMem"] = kq["dolby"] != true && (ffCo("audio/ac3") || ffCo("audio/eac3"))
+        kq["truehd"] = ten.contains("audio/true-hd") || ffCo("audio/true-hd")
+        kq["dvHdr"] = kq["dv"] != true && (kq["hdr10"] == true || kq["hlg"] == true)     // G5: DV hồ sơ 8 phát lớp HDR
         return kq
     }
 

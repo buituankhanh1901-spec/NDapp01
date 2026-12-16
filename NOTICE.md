@@ -47,3 +47,8 @@ Groq, Google Gemini, Mistral, OpenRouter, DeepSeek, OpenAI, Anthropic, ElevenLab
 - jcifs-ng 2.1.10 (https://github.com/AgNO3/jcifs-ng), giấy phép LGPL-2.1: đọc máy tính, ổ mạng (SMB 2/3).
   Kéo theo BouncyCastle bcprov (giấy phép MIT) và SLF4J API (giấy phép MIT).
 - Phát lên TV: tự viết giao thức Cast (CASTV2) và DLNA (UPnP AVTransport), không dùng bộ công cụ Cast của Google.
+
+## Thư viện thêm ở 1.9.1
+
+- NextLib media3ext 1.11.1-0.19.0 (https://github.com/anilbeesetti/nextlib), giấy phép GPL-3.0, kèm FFmpeg (LGPL/GPL) dựng sẵn:
+  giải tiếng Dolby (AC3, E-AC3, TrueHD) và DTS bằng phần mềm khi máy không có bộ giải.

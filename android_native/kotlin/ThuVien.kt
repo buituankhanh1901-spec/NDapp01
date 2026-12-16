@@ -30,8 +30,20 @@ object KhoTep {
     private fun cd(ctx: Context) = ctx.getSharedPreferences("tep", Context.MODE_PRIVATE)
     fun dangKy(ctx: Context, uri: String, ten: String, nhan: String): String {
         val id = maCua(uri)
-        cd(ctx).edit().putString(id, JSONObject().put("uri", uri).put("ten", ten).put("nhan", nhan).toString()).apply()
+        cd(ctx).edit().putString(id, JSONObject().put("uri", uri).put("ten", ten).put("nhan", nhan).put("luc", System.currentTimeMillis()).toString()).apply()
         return id
+    }
+
+    /** 1.9.1: các file đã mở theo nhãn (vd "Google Drive"), mới nhất trước; bỏ file đã mất quyền. */
+    fun dsNhan(ctx: Context, nhan: String): List<Map<String, Any?>> {
+        val giu = try { ctx.contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet() } catch (_: Throwable) { emptySet() }
+        return cd(ctx).all.mapNotNull { (k, v) ->
+            try {
+                val o = JSONObject(v as String)
+                if (o.optString("nhan") != nhan || (o.getString("uri").startsWith("content://") && o.getString("uri") !in giu)) null
+                else mapOf("id" to k, "uri" to o.getString("uri"), "ten" to o.optString("ten"), "luc" to o.optLong("luc"))
+            } catch (_: Throwable) { null }
+        }.sortedByDescending { it["luc"] as Long }
     }
     fun lay(ctx: Context, id: String): Tep? = try {
         cd(ctx).getString(id, null)?.let { val o = JSONObject(it); Tep(id, o.getString("uri"), o.optString("ten"), o.optString("nhan")) }
