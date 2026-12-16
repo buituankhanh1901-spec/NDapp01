@@ -102,6 +102,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   int _nhay = 0; // vừa vuốt nhảy câu: -1 câu trước, 1 câu sau (hiện giờ của câu giữa màn)
   Timer? _nhayHen;
   static bool _daHoi4g = false;
+  MucDaXem? _truocLs; // 1.9.2: video trước lấy từ Lịch sử khi phiên chưa có
   // 1.9.0
   Map _tv = const {}; // đang phát trên TV (TruyenTv)
   Timer? _hoiTvT;
@@ -254,6 +255,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     DongCo.dangThuNho.addListener(_doiThuNho);
     _ghiLs =
         Timer.periodic(const Duration(seconds: 10), (_) => _ghiLichSu()); // M5
+    _napTruocLs(); // 1.9.2
     _ghiLichSu();
     if (_pd.doan.isEmpty && _pd.loi.isEmpty) _layPhuDe(); // M1
     _henAnNut();
@@ -318,17 +320,30 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   }
 
   /// 1.7.9 Video trước: đã xem quá 3 giây → về đầu video (như các trình phát quen thuộc); còn không → video xem ngay trước đó.
-  bool get _coTruoc => _pp.daQua.isNotEmpty || _ms > 3000;
+  /// 1.9.2: phiên này chưa có video trước (mới mở app, mở từ Trang chủ…) → lấy video gần nhất trong Lịch sử xem, mở đúng chỗ đã xem dở.
+  bool get _coTruoc => _pp.daQua.isNotEmpty || _truocLs != null || _ms > 3000;
+
+  Future<void> _napTruocLs() async {
+    final ds = await LichSu.doc();
+    final m = ds.where((x) => x.v.id != _video.id && x.v.id != _pd.id).firstOrNull;
+    if (mounted && m != null) setState(() => _truocLs = m);
+  }
 
   void _bamTruoc() {
-    if (_ms > 3000 || _pp.daQua.isEmpty) {
+    if (_ms > 3000 || (_pp.daQua.isEmpty && _truocLs == null)) {
       HopDen.thaoTac('Bấm Video trước → về đầu video');
       _tuaToi(0);
       return;
     }
-    final v = _pp.daQua.removeLast();
-    HopDen.thaoTac('Bấm Video trước: ${v.id}');
-    moVideoYt(context, v, goc: widget.goc, dich: widget.dich, lui: true);
+    if (_pp.daQua.isNotEmpty) {
+      final v = _pp.daQua.removeLast();
+      HopDen.thaoTac('Bấm Video trước: ${v.id}');
+      moVideoYt(context, v, goc: widget.goc, dich: widget.dich, lui: true);
+      return;
+    }
+    final m = _truocLs!;
+    HopDen.thaoTac('Bấm Video trước (từ Lịch sử): ${m.v.id}');
+    moVideoYt(context, m.v, goc: widget.goc, dich: widget.dich, lui: true, ms: m.ms);
   }
 
   Widget _nutTruoc({double co = 52}) => !_coTruoc

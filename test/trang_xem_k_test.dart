@@ -327,4 +327,20 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('1.9.2 nút Video trước: phiên chưa có video trước → lấy từ Lịch sử xem, mở đúng chỗ xem dở', (t) async {
+    await LichSu.ghi(const VideoYt(id: 'LICHSU00001', ten: 'Video hôm qua', kenh: 'K'), 65000);
+    PhienPhat.ban.daQua.clear();
+    await mo(t, tao: KhungGoc.taoGoc);
+    for (var i = 0; i < 2 && find.byKey(const Key('nutVideoTruoc')).evaluate().isEmpty; i++) {
+      await t.tapAt(t.getTopLeft(find.byKey(const ValueKey('khungVideo'))) + const Offset(90, 100));
+      await t.pump(const Duration(milliseconds: 400));
+    }
+    expect(find.byKey(const Key('nutVideoTruoc')), findsOneWidget);
+    await t.tap(find.byKey(const Key('nutVideoTruoc')));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(PhienPhat.ban.video?.id, 'LICHSU00001');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
 }

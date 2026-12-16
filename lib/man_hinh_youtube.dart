@@ -61,8 +61,9 @@ Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', Stri
   final route = ModalRoute.of(context);
   final tuManPhat = (route?.settings.name == 'phat' || route?.settings.name == 'live') && route!.isCurrent;
   // 1.7.9: nhớ video vừa rời để nút Video trước quay lại được (bấm Video trước thì không ghi thêm)
+  // 1.9.2: ghi cả khi mở video mới từ Trang chủ, Tìm kiếm, Thư viện… (trước chỉ ghi khi chuyển ngay trong màn phát)
   final cu = PhienPhat.ban.video;
-  if (tuManPhat && !lui && cu != null && cu.id != v.id) {
+  if (!lui && cu != null && cu.id != v.id) {
     final dq = PhienPhat.ban.daQua..removeWhere((x) => x.id == cu.id)..add(cu);
     if (dq.length > 30) dq.removeAt(0);
   }
