@@ -88,7 +88,15 @@ class _ManHinhChinhState extends State<ManHinhChinh> with WidgetsBindingObserver
     if (_dangMoVideo) return;
     _dangMoVideo = true;
     try {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ManHinhYoutube(goc: _goc, dich: _dich)));
+      // 1.9.3: trượt ngang qua lại giữa trang Dịch và trang Video (mẫu đã duyệt)
+      await Navigator.of(context).push(PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 380),
+        reverseTransitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (_, __, ___) => ManHinhYoutube(goc: _goc, dich: _dich),
+        transitionsBuilder: (_, a, __, con) => SlideTransition(
+            position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic)),
+            child: con),
+      ));
     } finally {
       _dangMoVideo = false;
     }

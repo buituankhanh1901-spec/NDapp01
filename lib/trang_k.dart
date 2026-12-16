@@ -18,6 +18,7 @@ import 'chu.dart';
 import 'man_thu_vien.dart' show OThuVien;
 import 'dong_co.dart';
 import 'hop_den.dart';
+import 'ung_ho.dart' show NutUngHoDap;
 import 'hop_den_sheet.dart';
 import 'k_dich_vu.dart';
 import 'kenh_theo_doi.dart';
@@ -440,6 +441,17 @@ class _TrangChuState extends State<_TrangChu> {
   VideoYt? get _noiBat => (_dx?.isNotEmpty == true ? _dx!.first : null) ?? (_th.isNotEmpty ? _th.first : null);
 
   /// Lọc video (khôi phục từ bản cũ): ẩn Shorts, độ dài, dịch tiêu đề. Đóng bảng → tải lại.
+  /// 1.9.3: máy dưới 430 thu nút icon từ 48 xuống 40 để hàng đầu trang không tràn.
+  Widget _hangDau(Widget hang) => MediaQuery.sizeOf(context).width >= 430
+      ? hang
+      : IconButtonTheme(data: IconButtonThemeData(style: IconButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.all(8))), child: hang);
+
+  /// 1.9.3: nút sang trang Dịch (màn đầu tiên của app); trang Dịch có nút ngược lại về đây.
+  void _sangDich() {
+    HopDen.thaoTac('Bấm sang trang Dịch');
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+  }
+
   void _moLoc() {
     HopDen.thaoTac('Mở lọc video');
     showModalBottomSheet<void>(
@@ -509,14 +521,17 @@ class _TrangChuState extends State<_TrangChu> {
           left: 16,
           right: 4,
           top: MediaQuery.paddingOf(context).top + 6,
-          child: Row(children: [
+          child: _hangDau(Row(children: [
             const ClipOval(child: LogoVet(co: 32)), // 1.7.6: logo của bạn ở đầu trang
             const SizedBox(width: 10),
-            const Expanded(child: Text(Chu.tenApp, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: MauK.chu))),
+            const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(Chu.tenApp, maxLines: 1, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: MauK.chu)))), // 1.9.3: máy hẹp không xuống dòng
             if (kHopDen) IconButton(tooltip: Chu.hopDen, icon: const Icon(Icons.bug_report_outlined, color: MauK.chu), onPressed: () => moHopDen(context)),
+            NutUngHoDap(gon: MediaQuery.sizeOf(context).width < 430), // 1.9.3 mẫu A
+            const SizedBox(width: 2),
             IconButton(key: const Key('nutLoc'), tooltip: Chu.locVideo, icon: const Icon(Icons.tune, color: MauK.chu), onPressed: _moLoc),
             IconButton(key: const Key('timK'), tooltip: Chu.kTim, icon: const Icon(Icons.search, color: MauK.chu), onPressed: () => _moTim()),
-          ]),
+            IconButton(key: const Key('sangDich'), tooltip: Chu.sangDich, icon: const Icon(Icons.translate, color: MauK.chu), onPressed: _sangDich), // 1.9.3
+          ])),
         ),
         Positioned(
           left: 0,
@@ -639,7 +654,7 @@ class _TrangChuState extends State<_TrangChu> {
     return RefreshIndicator(
       onRefresh: _tai,
       child: ListView(key: const Key('dsTrangChuK'), padding: EdgeInsets.only(bottom: chuaCuoi()), children: [
-        if (nb != null) _hero(nb) else SizedBox(height: MediaQuery.paddingOf(context).top + (khongHero ? 56 : 64), child: Align(alignment: Alignment.bottomLeft, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 4, 4), child: Row(children: [const ClipOval(child: LogoVet(co: 32)), const SizedBox(width: 10), const Expanded(child: Text(Chu.tenApp, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))), IconButton(key: const Key('nutLoc'), tooltip: Chu.locVideo, icon: const Icon(Icons.tune), onPressed: _moLoc), IconButton(key: const Key('timK'), icon: const Icon(Icons.search), onPressed: _moTim)])))),
+        if (nb != null) _hero(nb) else SizedBox(height: MediaQuery.paddingOf(context).top + (khongHero ? 56 : 64), child: Align(alignment: Alignment.bottomLeft, child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 4, 4), child: _hangDau(Row(children: [const ClipOval(child: LogoVet(co: 32)), const SizedBox(width: 10), const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(Chu.tenApp, maxLines: 1, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)))), NutUngHoDap(gon: MediaQuery.sizeOf(context).width < 430), const SizedBox(width: 2), IconButton(key: const Key('nutLoc'), tooltip: Chu.locVideo, icon: const Icon(Icons.tune), onPressed: _moLoc), IconButton(key: const Key('timK'), icon: const Icon(Icons.search), onPressed: _moTim), IconButton(key: const Key('sangDich'), tooltip: Chu.sangDich, icon: const Icon(Icons.translate), onPressed: _sangDich)]))))),
         if (nb == null && khongHero) SizedBox(height: 40, child: _hangChuDe()), // CM4: màn thấp vẫn có chủ đề
         if (_dangTai && nb == null && hang.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5))),
         if (_dangTai && (nb != null || hang.isNotEmpty))

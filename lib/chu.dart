@@ -4,6 +4,7 @@ class Chu {
   static const tenApp = 'Nghe Dịch 01';
   // 1.6.11 ủng hộ
   static const ungHo = 'Ủng hộ';
+  static const sangDich = 'Sang trang Dịch';
   static const ungHoLoiMoi = 'App miễn phí, không quảng cáo. Nếu thấy có ích, mời bạn ủng hộ một ly cà phê.';
   static const ungHoNhacDau = 'Vừa dịch xong ';
   static const ungHoNhacCuoi = ' phút. Thấy có ích thì ủng hộ app một chút nhé.';

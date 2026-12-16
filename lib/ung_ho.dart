@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'logo.dart';
 import 'cam_on.dart';
@@ -171,4 +172,78 @@ class _ManHinhUngHoState extends State<ManHinhUngHo> {
           ]),
         ),
       );
+}
+
+/// 1.9.3 (mẫu A đã duyệt 17/12): nút Ủng hộ cam màu mỏ vẹt, tim đập nhẹ liên tục, ở đầu trang Video.
+/// Máy hẹp (gon) chỉ còn hình tim tròn cam để không đè tên app.
+class NutUngHoDap extends StatefulWidget {
+  final bool gon;
+  const NutUngHoDap({super.key, this.gon = false});
+  static bool epDap = false;
+  @override
+  State<NutUngHoDap> createState() => _NutUngHoDapState();
+}
+
+class _NutUngHoDapState extends State<NutUngHoDap> with SingleTickerProviderStateMixin {
+  /// Bài kiểm tra (FLUTTER_TEST) → tim đứng yên để pumpAndSettle không chờ mãi; bài chụp tim đập thì bật epDap.
+  static bool get _dungYen => !NutUngHoDap.epDap && Platform.environment.containsKey('FLUTTER_TEST');
+  static const _cam = Color(0xFFF08A3C);
+  static const _chu = Color(0xFF2A1606); // trên cam ≈ 8:1
+  late final AnimationController _ac = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+  // nhịp tim: to – co – to – nghỉ
+  late final Animation<double> _co = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.28), weight: 10),
+    TweenSequenceItem(tween: Tween(begin: 1.28, end: 0.92), weight: 10),
+    TweenSequenceItem(tween: Tween(begin: 0.92, end: 1.15), weight: 10),
+    TweenSequenceItem(tween: Tween(begin: 1.15, end: 1.0), weight: 10),
+    TweenSequenceItem(tween: ConstantTween(1.0), weight: 60),
+  ]).animate(_ac);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tat = _dungYen || (MediaQuery.maybeDisableAnimationsOf(context) ?? false); // máy tắt hiệu ứng → tim đứng yên
+    if (tat) {
+      _ac.stop();
+    } else if (!_ac.isAnimating) {
+      _ac.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ac.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tim = ScaleTransition(scale: _co, child: const Icon(Icons.favorite, color: _chu, size: 22));
+    return Semantics(
+      button: true,
+      label: Chu.ungHo,
+      child: Material(
+        color: _cam,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          key: const Key('nutUngHoK'),
+          customBorder: const StadiumBorder(),
+          onTap: () => UngHo.moTrang(context, 'trang Video'),
+          child: SizedBox(
+            height: 40,
+            width: widget.gon ? 40 : null,
+            child: widget.gon
+                ? Center(child: tim)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      tim,
+                      const SizedBox(width: 6),
+                      const Text(Chu.ungHo, style: TextStyle(color: _chu, fontWeight: FontWeight.w800, fontSize: 15)),
+                    ])),
+          ),
+        ),
+      ),
+    );
+  }
 }

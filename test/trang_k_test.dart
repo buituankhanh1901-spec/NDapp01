@@ -355,6 +355,18 @@ void main() {
     expect(find.byKey(const Key('menu_tiep')), findsOneWidget);
   });
 
+  testWidgets('1.9.3 nút Ủng hộ cam ở đầu trang Video → mở trang Ủng hộ; có nút sang trang Dịch', (t) async {
+    await moTrang(t);
+    final n = find.byKey(const Key('nutUngHoK'));
+    expect(n, findsOneWidget);
+    expect(find.byKey(const Key('sangDich')), findsOneWidget);
+    expect(t.getCenter(n).dx < t.getCenter(find.byKey(const Key('nutLoc'))).dx, true);
+    expect(t.getCenter(find.byKey(const Key('sangDich'))).dx > t.getCenter(find.byKey(const Key('timK'))).dx, true);
+    await t.tap(n);
+    await t.pumpAndSettle();
+    expect(find.text('Ủng hộ'), findsWidgets);
+  });
+
   testWidgets('Khôi phục: nút Lọc video (ẩn Shorts, độ dài, dịch tiêu đề) và Sổ tay câu', (t) async {
     await moTrang(t);
     await t.tap(find.byKey(const Key('nutLoc')));
