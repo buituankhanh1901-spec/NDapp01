@@ -56,9 +56,21 @@ class DaiKenh extends StatelessWidget {
   final Map<String, int> moi;
   final void Function(KenhYt) onMo;
   final VoidCallback onTatCa;
-  const DaiKenh({super.key, required this.kenh, required this.moi, required this.onMo, required this.onTatCa});
+  /// 1.9.4 (mẫu C): đang tìm → dải kênh thành bộ lọc. null = bình thường; rỗng = mọi kênh.
+  final Set<String>? chon;
+  final void Function(KenhYt)? onChon;
+  final VoidCallback? onBoChon;
+  const DaiKenh({super.key, required this.kenh, required this.moi, required this.onMo, required this.onTatCa, this.chon, this.onChon, this.onBoChon});
 
-  Widget _o({required Key key, required Widget anh, required String ten, required VoidCallback bam, bool cham = false}) => InkWell(
+  static const _vienChon = Color(0xFFB48CFF);
+  Widget _vong(Widget anh, bool on) => AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? _vienChon : Colors.transparent, width: 3)),
+        child: anh,
+      );
+
+  Widget _o({required Key key, required Widget anh, required String ten, required VoidCallback bam, bool cham = false, bool dam = false}) => InkWell(
         key: key,
         borderRadius: BorderRadius.circular(12),
         onTap: bam,
@@ -81,7 +93,7 @@ class DaiKenh extends StatelessWidget {
                   ),
               ]),
               const SizedBox(height: 6),
-              Text(ten, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: MauYt.chuPhu)),
+              Text(ten, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: dam ? MauYt.chu : MauYt.chuPhu, fontWeight: dam ? FontWeight.w700 : FontWeight.w400)),
             ]),
           ),
         ),
@@ -98,25 +110,43 @@ class DaiKenh extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final k in ds)
+          if (chon != null) // 1.9.4: ô "Tất cả" đứng đầu, sáng khi chưa chọn kênh nào
             _o(
-              key: Key('daiKenh_${k.url}'),
-              anh: AnhKenh(anh: k.anh, ten: k.ten, co: 54),
-              ten: k.ten,
-              cham: (moi[k.url] ?? 0) > 0,
-              bam: () => onMo(k),
+              key: const Key('locKenh_tatCa'),
+              anh: _vong(Container(width: 50, height: 50, decoration: const BoxDecoration(color: MauYt.o, shape: BoxShape.circle), child: const Icon(Icons.apps_rounded, color: MauYt.chu)), chon!.isEmpty),
+              ten: Chu.tatCa,
+              dam: chon!.isEmpty,
+              bam: () => onBoChon?.call(),
             ),
-          _o(
-            key: const Key('daiKenh_tatCa'),
-            anh: Container(
-              width: 54,
-              height: 54,
-              decoration: const BoxDecoration(color: MauYt.o, shape: BoxShape.circle),
-              child: const Icon(Icons.chevron_right, color: MauYt.chu),
+          for (final k in ds)
+            if (chon != null)
+              _o(
+                key: Key('locKenh_${k.url}'),
+                anh: _vong(AnhKenh(anh: k.anh, ten: k.ten, co: 50), chon!.contains(k.url)),
+                ten: k.ten,
+                dam: chon!.contains(k.url),
+                bam: () => onChon?.call(k),
+              )
+            else
+              _o(
+                key: Key('daiKenh_${k.url}'),
+                anh: AnhKenh(anh: k.anh, ten: k.ten, co: 54),
+                ten: k.ten,
+                cham: (moi[k.url] ?? 0) > 0,
+                bam: () => onMo(k),
+              ),
+          if (chon == null)
+            _o(
+              key: const Key('daiKenh_tatCa'),
+              anh: Container(
+                width: 54,
+                height: 54,
+                decoration: const BoxDecoration(color: MauYt.o, shape: BoxShape.circle),
+                child: const Icon(Icons.chevron_right, color: MauYt.chu),
+              ),
+              ten: Chu.tatCa,
+              bam: onTatCa,
             ),
-            ten: Chu.tatCa,
-            bam: onTatCa,
-          ),
         ]),
       ),
     );

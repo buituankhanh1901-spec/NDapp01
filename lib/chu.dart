@@ -501,6 +501,15 @@ class Chu {
 
   // ---- 1.7.3 giao diện K ----
   static const huy = 'Huỷ';
+  static const phatNgay = 'Phát ngay';
+  // 1.9.4 tìm trong kênh
+  static const timKenhTheoDoi = 'Tìm trong kênh đã theo dõi';
+  static const khongThayKenh = 'Không thấy video nào khớp';
+  static const nnViet = 'Tiếng Việt';
+  static const nnAnh = 'Tiếng Anh';
+  static const nnTrung = 'Tiếng Trung';
+  static const nnHan = 'Tiếng Hàn';
+  static const nnNhat = 'Tiếng Nhật';
   static const xoa = 'Xoá';
   static const kTrangChu = 'Trang chủ';
   static const kClip = 'Clip';

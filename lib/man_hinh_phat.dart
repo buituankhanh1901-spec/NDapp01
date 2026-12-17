@@ -53,10 +53,12 @@ import 'man_thu_vien.dart' show chuyenVaoRiengTu;
 import 'cai_dat_phien_dich.dart' show CaiDatPhienDich;
 import 'trang_k.dart' show MauK;
 import 'man_hinh_youtube.dart' show chuDeToi;
+import 'anh_mang.dart';
 
 part 'man_hinh_phat_k.dart';
 part 'man_hinh_phat_dot1.dart';
 part 'man_hinh_phat_dot2.dart';
+part 'man_hinh_phat_dot3.dart';
 
 class ManHinhPhat extends StatefulWidget {
   final PhuDeVideo pd;
@@ -1108,7 +1110,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
           overlayShape: SliderComponentShape.noOverlay,
           activeTrackColor: MauK.tienDo,
-          inactiveTrackColor: Colors.white30,
+          inactiveTrackColor: Colors.transparent, // 1.9.4: nền thanh + lớp cam "đã dịch tới" vẽ riêng bên dưới
           thumbColor: MauK.tienDo,
           showValueIndicator: ShowValueIndicator.onDrag,
           valueIndicatorColor: const Color(0xEE1F2024),
@@ -1144,6 +1146,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     return SizedBox(
       height: 32,
       child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+        _nenThanhDich(tong, cao), // 1.9.4 mẫu B
         thanh,
         if (at != null)
           Positioned.fill(
@@ -2019,6 +2022,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
               _lopNhay(),
               _lopVuotVa2x()
             ])),
+        _lopTiepTheo(), // 1.9.4 màn kết thúc (màn ngang)
         AnimatedPositioned(
           duration: Duration(milliseconds: _keoPd ? 0 : 200),
           left: le.left + 90,

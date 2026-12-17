@@ -343,4 +343,45 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });
+
+  // ---------- 1.9.4 ----------
+  test('1.9.4 chọn video phát tiếp: bỏ chính nó và bản trùng tên, ưu tiên chưa xem', () {
+    const cu = VideoYt(id: 'a', ten: 'Liêu Trai Chương 236');
+    const trung = VideoYt(id: 'b', ten: 'Liêu  trai chương 236 ');
+    const daXem = VideoYt(id: 'c', ten: 'Chương 237');
+    const moi = VideoYt(id: 'd', ten: 'Chương 238');
+    expect(chonTiep([cu, trung, daXem, moi], cu, {'c'})?.id, 'd');
+    expect(chonTiep([cu, trung, daXem], cu, {'c'})?.id, 'c'); // xem hết rồi vẫn phát
+    expect(chonTiep([cu, trung], cu, {}), isNull);
+  });
+
+  test('1.9.4 vạch cam: đã dịch liền mạch tới đâu tính từ câu đang xem', () {
+    const ds = <Cau>[(bd: 0, kt: 1000, chu: 'a'), (bd: 1000, kt: 2000, chu: 'b'), (bd: 2000, kt: 3000, chu: 'c'), (bd: 3000, kt: 4000, chu: 'd')];
+    String vi(List<String> l, int i) => l[i];
+    expect(msDichToi(ds, (i) => vi(['', '', '', ''], i), 500), 0); // D1
+    expect(msDichToi(ds, (i) => vi(['x', 'x', '', 'x'], i), 500), 2000); // D2
+    expect(msDichToi(ds, (i) => vi(['x', 'x', 'x', 'x'], i), 1500), 4000); // D3
+    expect(msDichToi(ds, (i) => vi(['x', '', 'x', 'x'], i), 2500), 4000);
+  });
+
+  testWidgets('1.9.4 màn kết thúc: ảnh + vòng đếm + tên, Huỷ thì tắt; máy nhỏ không tràn', (t) async {
+    await mo(t, tao: KhungGoc.taoGoc);
+    final pp = PhienPhat.ban;
+    pp.sapTiep = const VideoYt(id: 'TIEPTHEO001', ten: 'Video tiếp theo có tên khá dài để thử xuống hai dòng');
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    pp.notifyListeners();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('manKetThuc')), findsOneWidget);
+    expect(find.byKey(const Key('phatTiepNgay')), findsOneWidget);
+    expect(find.byKey(const Key('tenTiepTheo')), findsOneWidget);
+    t.view.physicalSize = const Size(320, 640) * 3;
+    await t.pump(const Duration(milliseconds: 500));
+    expect(t.takeException(), isNull);
+    await t.tap(find.byKey(const Key('huyTiepTheo')));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('manKetThuc')), findsNothing);
+    expect(pp.sapTiep, isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
 }

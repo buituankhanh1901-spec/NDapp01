@@ -19,6 +19,7 @@ import 'man_thu_vien.dart' show OThuVien;
 import 'dong_co.dart';
 import 'hop_den.dart';
 import 'ung_ho.dart' show NutUngHoDap;
+import 'tim_kenh.dart';
 import 'hop_den_sheet.dart';
 import 'k_dich_vu.dart';
 import 'kenh_theo_doi.dart';
@@ -1050,6 +1051,15 @@ class _TrangKenhState extends State<_TrangKenh> {
   Map<String, int> _moi = {}; // url kênh → số video mới (1.6.12 M2)
   int _soKenhTk = TaiKhoan.ban.soKenh;
 
+  // 1.9.4 tìm trong kênh (mẫu C): kính lúp → ô tìm tại chỗ, dải kênh thành bộ lọc, hàng ngôn ngữ trượt ra
+  bool _dangTim = false;
+  final _oTim = TextEditingController();
+  final _chonKenh = <String>{};
+  String _nn = '';
+  List<MucTimKenh>? _kqTim;
+  int _lanTim = 0;
+  Timer? _henTim;
+
   @override
   void initState() {
     super.initState();
@@ -1060,7 +1070,87 @@ class _TrangKenhState extends State<_TrangKenh> {
   @override
   void dispose() {
     TaiKhoan.ban.removeListener(_doiTk);
+    _henTim?.cancel();
+    _oTim.dispose();
     super.dispose();
+  }
+
+  void _moTimKenh() {
+    HopDen.thaoTac('Bấm tìm trong kênh');
+    setState(() => _dangTim = true);
+    _timKenh();
+  }
+
+  void _dongTimKenh() {
+    HopDen.thaoTac('Đóng tìm trong kênh');
+    _henTim?.cancel();
+    _lanTim++;
+    setState(() {
+      _dangTim = false;
+      _oTim.clear();
+      _chonKenh.clear();
+      _nn = '';
+      _kqTim = null;
+    });
+  }
+
+  void _hen() {
+    _henTim?.cancel();
+    _henTim = Timer(const Duration(milliseconds: 500), _timKenh);
+  }
+
+  Future<void> _timKenh() async {
+    final lan = ++_lanTim;
+    final kenh = _chonKenh.isEmpty ? _kenh : _kenh.where((k) => _chonKenh.contains(k.url)).toList();
+    setState(() => _kqTim = null);
+    final kq = await TimKenh.tim(_oTim.text, kenh);
+    if (!mounted || lan != _lanTim) return; // đã gõ tiếp / đổi kênh
+    setState(() => _kqTim = kq);
+  }
+
+  void _chonMotKenh(KenhYt k) {
+    HopDen.thaoTac('Lọc kênh: ${_chonKenh.contains(k.url) ? 'bỏ' : 'chọn'} ${k.ten}');
+    setState(() => _chonKenh.contains(k.url) ? _chonKenh.remove(k.url) : _chonKenh.add(k.url));
+    _timKenh();
+  }
+
+  static const _dsNn = [('', Chu.tatCa), ('vi', Chu.nnViet), ('en', Chu.nnAnh), ('zh', Chu.nnTrung), ('ko', Chu.nnHan), ('ja', Chu.nnNhat)];
+
+  Widget _hangNn() => SingleChildScrollView(
+        key: const Key('hangNnKenh'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Row(children: [
+          for (final (ma, ten) in _dsNn)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                key: Key('nnKenh_${ma.isEmpty ? 'tatCa' : ma}'),
+                label: Text(ten),
+                selected: _nn == ma,
+                showCheckmark: false,
+                selectedColor: MauK.timNen,
+                labelStyle: TextStyle(color: _nn == ma ? MauK.tim : MauK.chu, fontWeight: _nn == ma ? FontWeight.w700 : FontWeight.w400),
+                side: BorderSide(color: _nn == ma ? MauK.tim : const Color(0xFF55555C)),
+                backgroundColor: MauK.nen,
+                onSelected: (_) {
+                  HopDen.thaoTac('Lọc ngôn ngữ: $ten');
+                  setState(() => _nn = ma);
+                },
+              ),
+            ),
+        ]),
+      );
+
+  List<Widget> _ketQuaTim() {
+    final kq = _kqTim;
+    if (kq == null) return const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)))];
+    final loc = _nn.isEmpty ? kq : kq.where((m) => m.nn == _nn).toList();
+    if (loc.isEmpty) {
+      return const [Padding(key: Key('timKenhTrong'), padding: EdgeInsets.fromLTRB(24, 24, 24, 12), child: Text(Chu.khongThayKenh, style: TextStyle(color: MauK.phu, fontSize: 15)))];
+    }
+    final dich = LocVideo.loc([for (final m in loc) m.v]);
+    return [for (final v in dich) _DongK(key: Key('kqKenh_${v.id}'), v: v, onTap: () => moVideoYt(context, v, goc: widget.goc, dich: widget.dich))];
   }
 
   /// 1.7.6: vừa lấy xong kênh từ tài khoản → tải lại danh sách kênh
@@ -1156,11 +1246,40 @@ class _TrangKenhState extends State<_TrangKenh> {
       child: ListView(key: const Key('dsKenhK'), padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: chuaCuoi()), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-          child: Row(children: [
-            const Expanded(child: Text(Chu.kKenh, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-            const _NhanTkKenh(), // 1.7.6: Luôn dùng → số kênh lấy từ tài khoản
-            if (_kenh.isNotEmpty) TextButton(key: const Key('quanLyKenh'), onPressed: _quanLy, child: const Text(Chu.kQuanLy, style: TextStyle(color: MauK.phu))),
-          ]),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: _dangTim
+                ? Row(key: const ValueKey('dauTim'), children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('oTimKenh'),
+                        controller: _oTim,
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (_) => _hen(),
+                        onSubmitted: (_) => _timKenh(),
+                        style: const TextStyle(color: MauK.chu, fontSize: 16),
+                        decoration: InputDecoration(
+                          hintText: Chu.timKenhTheoDoi,
+                          hintStyle: const TextStyle(color: MauK.phu),
+                          prefixIcon: const Icon(Icons.search, color: MauK.phu),
+                          filled: true,
+                          fillColor: MauK.the2,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                        ),
+                      ),
+                    ),
+                    IconButton(key: const Key('dongTimKenh'), tooltip: Chu.dong, icon: const Icon(Icons.close, color: MauK.chu), onPressed: _dongTimKenh),
+                  ])
+                : Row(key: const ValueKey('dauKenh'), children: [
+                    const Expanded(child: Text(Chu.kKenh, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+                    const _NhanTkKenh(), // 1.7.6: Luôn dùng → số kênh lấy từ tài khoản
+                    if (_kenh.isNotEmpty) TextButton(key: const Key('quanLyKenh'), onPressed: _quanLy, child: const Text(Chu.kQuanLy, style: TextStyle(color: MauK.phu))),
+                    if (_kenh.isNotEmpty) IconButton(key: const Key('timKenhK'), tooltip: Chu.timKenhTheoDoi, icon: const Icon(Icons.search, color: MauK.chu), onPressed: _moTimKenh), // 1.9.4
+                  ]),
+          ),
         ),
         if (_kenh.isEmpty) ...[
           const Padding(padding: EdgeInsets.fromLTRB(24, 24, 24, 12), child: Text(Chu.kChuaTheoDoi, style: TextStyle(color: MauK.phu, fontSize: 15))),
@@ -1170,10 +1289,17 @@ class _TrangKenhState extends State<_TrangKenh> {
           ),
         ]
         else
-          DaiKenh(kenh: _kenh, moi: _moi, onMo: _moKenh, onTatCa: _quanLy),
-        if (_kenh.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text(Chu.kVideoMoiKenh, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-        if (_kenh.isNotEmpty && ds == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5))),
-        for (final v in ds ?? const <VideoYt>[]) _DongK(v: v, onTap: () => moVideoYt(context, v, goc: widget.goc, dich: widget.dich)),
+          DaiKenh(kenh: _kenh, moi: _moi, onMo: _moKenh, onTatCa: _quanLy, chon: _dangTim ? _chonKenh : null, onChon: _chonMotKenh, onBoChon: () {
+            setState(_chonKenh.clear);
+            _timKenh();
+          }),
+        AnimatedSize(duration: const Duration(milliseconds: 250), curve: Curves.easeOut, child: _dangTim ? _hangNn() : const SizedBox(width: double.infinity)),
+        if (_dangTim) ..._ketQuaTim()
+        else ...[
+          if (_kenh.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text(Chu.kVideoMoiKenh, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          if (_kenh.isNotEmpty && ds == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5))),
+          for (final v in ds ?? const <VideoYt>[]) _DongK(v: v, onTap: () => moVideoYt(context, v, goc: widget.goc, dich: widget.dich)),
+        ],
       ]),
     );
   }
@@ -1204,7 +1330,7 @@ class _NhanTkKenh extends StatelessWidget {
 class _DongK extends StatelessWidget {
   final VideoYt v;
   final VoidCallback onTap;
-  const _DongK({required this.v, required this.onTap});
+  const _DongK({super.key, required this.v, required this.onTap});
   @override
   Widget build(BuildContext context) => InkWell(
         key: Key('dongK_${v.id}'),

@@ -934,6 +934,7 @@ extension _TrangXemK on _ManHinhPhatState {
                                   color: Colors.white,
                                   icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 28),
                                   onPressed: () => Navigator.of(context).maybePop())),
+                        _lopTiepTheo(), // 1.9.4 màn kết thúc (màn dọc)
                       ])),
                 ));
     final dsLoi = SafeArea(

@@ -162,7 +162,7 @@ class PhienPhat extends ChangeNotifier {
     _nghe = kk.viTriMs.listen(_doiViTri);
     _daBaoHet = false;
     lienQuan = const [];
-    _demPhatTiep?.cancel();
+    _dungDem();
     if (kk is BaoHet) _ngheHet = (kk as BaoHet).ketThuc.listen((_) => _hetVideo());
     if (longTieng) _batLt();
     _bao();
@@ -205,22 +205,57 @@ class PhienPhat extends ChangeNotifier {
       return;
     }
     if (!tuPhatTiep) return;
-    final v = lienQuan.where((x) => x.id != id).firstOrNull;
-    if (v == null) {
-      HopDen.ghi('TT', 'Hết video, chưa có video liên quan để tự phát tiếp');
-      return;
-    }
-    HopDen.ghi('TT', 'Hết video → đếm 5 giây rồi tự phát ${v.id}');
-    _demPhatTiep?.cancel();
-    _demPhatTiep = Timer(const Duration(seconds: 5), () => _phatTiep(v));
-    _suKien.add((
-      chu: 'Phát tiếp sau 5 giây: ${v.ten}',
-      nutChu: 'Huỷ',
-      nut: () {
-        HopDen.thaoTac('Huỷ tự phát tiếp');
-        _demPhatTiep?.cancel();
+    final cu = video;
+    // 1.9.4: bỏ video trùng tên (bản đăng lại) và ưu tiên video chưa xem
+    LichSu.doc().then((ls) {
+      if (video?.id != cu?.id || cu == null) return; // đã sang video khác trong lúc đọc lịch sử
+      final v = chonTiep(lienQuan, cu, {for (final m in ls) m.v.id});
+      if (v == null) {
+        HopDen.ghi('TT', 'Hết video, chưa có video liên quan để tự phát tiếp');
+        return;
       }
-    ));
+      HopDen.ghi('TT', 'Hết video → đếm 5 giây rồi tự phát ${v.id}');
+      _dungDem(bao: false);
+      sapTiep = v;
+      _demPhatTiep = Timer(Duration(milliseconds: msDemTiep), () {
+        sapTiep = null;
+        _phatTiep(v);
+      });
+      _bao();
+      // 1.9.4 mẫu B: trên màn phát là màn kết thúc trong khung video; chỉ khi đang thu nhỏ mới báo bằng dòng chữ
+      if (!manMo) {
+        _suKien.add((
+          chu: 'Phát tiếp sau 5 giây: ${v.ten}',
+          nutChu: 'Huỷ',
+          nut: huyPhatTiep,
+        ));
+      }
+    });
+  }
+
+  /// 1.9.4: video sắp tự phát tiếp (đang đếm 5 giây) — màn phát vẽ màn kết thúc theo biến này.
+  VideoYt? sapTiep;
+  static const msDemTiep = 5000;
+
+  void huyPhatTiep() {
+    if (sapTiep == null) return;
+    HopDen.thaoTac('Huỷ tự phát tiếp');
+    _dungDem();
+  }
+
+  void phatTiepNgay() {
+    final v = sapTiep;
+    if (v == null) return;
+    HopDen.thaoTac('Bấm phát tiếp ngay: ${v.id}');
+    _dungDem(bao: false);
+    _phatTiep(v);
+  }
+
+  void _dungDem({bool bao = true}) {
+    _demPhatTiep?.cancel();
+    final co = sapTiep != null;
+    sapTiep = null;
+    if (bao && co) _bao();
   }
 
   void _phatTiep(VideoYt v) {
@@ -332,7 +367,7 @@ class PhienPhat extends ChangeNotifier {
 
   Future<void> datTuPhatTiep(bool bat) async {
     tuPhatTiep = bat;
-    if (!bat) _demPhatTiep?.cancel();
+    if (!bat) _dungDem();
     HopDen.thaoTac(bat ? 'Bật tự phát tiếp' : 'Tắt tự phát tiếp');
     _bao();
     try {
@@ -384,7 +419,7 @@ class PhienPhat extends ChangeNotifier {
     _nghe = null;
     _ngheHet?.cancel();
     _ngheHet = null;
-    _demPhatTiep?.cancel();
+    _dungDem();
     if (video != null && khung != null && !clip) LichSu.ghi(video!, ms); // clip lướt qua không ghi lịch sử
     khung?.dong();
     khung = null;
@@ -606,7 +641,7 @@ class PhienPhat extends ChangeNotifier {
     tuPhatTiep = true;
     lienQuan = const [];
     moTiepTrenMan = null;
-    _demPhatTiep?.cancel();
+    _dungDem();
     _daBaoHet = false;
   }
 }
@@ -655,3 +690,13 @@ Map<String, double> docTocRieng(String? s) {
 }
 
 String vietTocRieng(Map<String, double> m) => [for (final e in m.entries) '${e.key}=${e.value}'].join(';');
+
+
+/// 1.9.4: chọn video tự phát tiếp — bỏ chính video vừa xem và video trùng tên (bản đăng lại),
+/// ưu tiên video chưa có trong lịch sử; tất cả đã xem thì lấy video đầu tiên hợp lệ.
+VideoYt? chonTiep(List<VideoYt> lienQuan, VideoYt cu, Set<String> daXem) {
+  String chuan(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final ten = chuan(cu.ten);
+  final hopLe = lienQuan.where((x) => x.id != cu.id && (ten.isEmpty || chuan(x.ten) != ten)).toList();
+  return hopLe.where((x) => !daXem.contains(x.id)).firstOrNull ?? hopLe.firstOrNull;
+}

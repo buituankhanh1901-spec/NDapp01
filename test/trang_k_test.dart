@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dich_song_ngu/tim_kenh.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dich_song_ngu/dong_co.dart';
 import 'package:dich_song_ngu/hop_den.dart';
@@ -353,6 +354,57 @@ void main() {
     await t.tap(find.byKey(const Key('heroMenu')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('menu_tiep')), findsOneWidget);
+  });
+
+  testWidgets('1.9.4 tìm trong kênh (mẫu C): kính lúp → ô tìm, chọn kênh lọc, lọc ngôn ngữ, đóng về như cũ', (t) async {
+    SharedPreferences.setMockInitialValues({'kenhTheoDoi': '[{"url":"https://yt/A","ten":"A","anh":""},{"url":"https://yt/B","ten":"B","anh":""}]'});
+    TimKenh.xoaNho();
+    TimKenh.layKenh = (url) async => url.endsWith('A')
+        ? const [VideoYt(id: 'a0000000001', ten: 'Liêu Trai chương 1', kenh: 'A'), VideoYt(id: 'a0000000002', ten: 'Cooking basics', kenh: 'A')]
+        : const [VideoYt(id: 'b0000000001', ten: '聊斋 第一集', kenh: 'B')];
+    TimKenh.timChung = (q) async => const [];
+    await moTrang(t);
+    await t.tap(find.byKey(const Key('theK_2')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('timKenhK')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('oTimKenh')), findsOneWidget);
+    expect(find.byKey(const Key('hangNnKenh')), findsOneWidget);
+    expect(find.byKey(const Key('kqKenh_a0000000001')), findsOneWidget);
+    expect(find.byKey(const Key('kqKenh_b0000000001')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('nnKenh_zh')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('nnKenh_zh')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('kqKenh_a0000000001')), findsNothing);
+    expect(find.byKey(const Key('kqKenh_b0000000001')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('nnKenh_tatCa')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('nnKenh_tatCa')));
+    await t.tap(find.byKey(const Key('locKenh_https://yt/A')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('kqKenh_b0000000001')), findsNothing);
+    await t.enterText(find.byKey(const Key('oTimKenh')), 'lieu trai');
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('kqKenh_a0000000001')), findsOneWidget);
+    expect(find.byKey(const Key('kqKenh_a0000000002')), findsNothing);
+    await t.tap(find.byKey(const Key('dongTimKenh')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('oTimKenh')), findsNothing);
+    expect(find.byKey(const Key('daiKenh_https://yt/A')), findsOneWidget);
+  });
+
+  test('1.9.4 đoán ngôn ngữ theo tên, bỏ dấu khi tìm, nhận đúng kênh', () {
+    expect(doanNgonNgu('Liêu Trai chương 1'), 'vi');
+    expect(doanNgonNgu('Cooking basics'), 'en');
+    expect(doanNgonNgu('聊斋 第一集'), 'zh');
+    expect(doanNgonNgu('런닝맨 1화'), 'ko');
+    expect(doanNgonNgu('ドラえもん 第1話'), 'ja');
+    expect(khopTu('Liêu Trai Chí Dị', 'lieu  DI'), true);
+    expect(khopTu('Liêu Trai', 'lieu ma'), false);
+    expect(thuocKenh(const VideoYt(id: 'x', kenhUrl: 'https://www.youtube.com/channel/UC123/'), const [KenhYt(url: 'https://youtube.com/channel/UC123')]), true);
+    expect(thuocKenh(const VideoYt(id: 'x', kenh: 'Ộp Review'), const [KenhYt(url: 'https://yt/@op', ten: 'Ộp review')]), true);
   });
 
   testWidgets('1.9.3 nút Ủng hộ cam ở đầu trang Video → mở trang Ủng hộ; có nút sang trang Dịch', (t) async {
