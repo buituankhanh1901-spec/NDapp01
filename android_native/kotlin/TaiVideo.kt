@@ -109,7 +109,7 @@ object TaiVideo {
             if (v.loai == "amthanh") {
                 val t = NguonYoutube.chonTiengTai(i.audioStreams) ?: throw IllegalStateException("video không có tiếng m4a")
                 val f = File(tam, "a.m4a")
-                taiVe(t.content, t.itagItem?.contentLength ?: -1, f, v, 0, 100)
+                taiVe(t.content, t.itagItem?.contentLength ?: -1, f, v, 0, 100, urlMoi(v.id, t.itag, false))
                 v.moTa = "${t.averageBitrate} kbps"
                 uriDo = luu(ctx, f, tenTep(v.ten.ifEmpty { i.name }, v.id) + ".m4a", "audio/mp4", false)
             } else {
@@ -118,14 +118,14 @@ object TaiVideo {
                 val f = File(tam, "v.mp4")
                 if (h != null && t != null) {
                     val fh = File(tam, "h.mp4"); val ft = File(tam, "a.m4a")
-                    taiVe(h.content, h.itagItem?.contentLength ?: -1, fh, v, 0, 85)
-                    taiVe(t.content, t.itagItem?.contentLength ?: -1, ft, v, 85, 97)
+                    taiVe(h.content, h.itagItem?.contentLength ?: -1, fh, v, 0, 85, urlMoi(v.id, h.itag, true))
+                    taiVe(t.content, t.itagItem?.contentLength ?: -1, ft, v, 85, 97, urlMoi(v.id, t.itag, false))
                     ghep(fh, ft, f)
                     v.moTa = "${h.height}p"
                 } else {
                     val g = i.videoStreams.filter { !it.isVideoOnly && it.format == org.schabi.newpipe.extractor.MediaFormat.MPEG_4 }.maxByOrNull { it.height }   // D2
                         ?: throw IllegalStateException("không có luồng mp4 để tải")
-                    taiVe(g.content, g.itagItem?.contentLength ?: -1, f, v, 0, 97)
+                    taiVe(g.content, g.itagItem?.contentLength ?: -1, f, v, 0, 97, null)
                     v.moTa = "${g.height}p (bản gộp sẵn)"
                 }
                 uriDo = luu(ctx, f, tenTep(v.ten.ifEmpty { i.name }, v.id) + ".mp4", "video/mp4", true)
@@ -141,9 +141,17 @@ object TaiVideo {
         }
     }
 
-    /** D5: tải url vào file, báo phần trăm trong khoảng [tu, den]. */
-    private fun taiVe(url: String, tong: Long, f: File, v: Viec, tu: Int, den: Int) {
+    /** 1.9.5 D6: hàm lấy lại đường dẫn mới cùng itag (YouTube trả 403 khi đường dẫn cũ hết hạn — hộp đen 17/12). */
+    private fun urlMoi(id: String, itag: Int, chiHinh: Boolean): () -> String? = {
+        val i = NguonYoutube.layInfoMoi(id)
+        if (chiHinh) i.videoOnlyStreams.firstOrNull { it.itag == itag }?.content else i.audioStreams.firstOrNull { it.itag == itag }?.content
+    }
+
+    /** D5: tải url vào file, báo phần trăm trong khoảng [tu, den]. D6: gặp 403 thì lấy đường dẫn mới, tải tiếp từ khúc đang dở. */
+    private fun taiVe(urlDau: String, tong: Long, f: File, v: Viec, tu: Int, den: Int, lamMoi: (() -> String?)?) {
         val khuc = chiaKhuc(tong)
+        var url = urlDau
+        var soLamMoi = 0
         f.outputStream().buffered().use { ra ->
             if (khuc.isEmpty()) { motLuot(url, null, ra, v); return }
             var da = 0L
@@ -152,7 +160,15 @@ object TaiVideo {
                 var lan = 0
                 while (true) {
                     try { da += motLuot(url, a to b, ra, v); break }
-                    catch (e: java.io.IOException) { if (++lan >= 3) throw e; Thread.sleep(1500L * lan) }
+                    catch (e: java.io.IOException) {
+                        if (e.message == "HTTP 403" && lamMoi != null && soLamMoi < 5) {   // D6
+                            soLamMoi++
+                            NhatKy.tt("Tải ${v.id}: 403 → lấy đường dẫn mới lần $soLamMoi")
+                            url = lamMoi() ?: throw e
+                            continue
+                        }
+                        if (++lan >= 3) throw e; Thread.sleep(1500L * lan)
+                    }
                 }
                 v.phanTram = tu + ((den - tu) * da / tong).toInt()
             }

@@ -134,8 +134,16 @@ object TruyenTv {
     @Volatile private var nhipDlna: Thread? = null
 
     // ---------- tìm ----------
+    /** 1.9.5 (hộp đen 17/12: "sendto failed: EPERM" khi máy đang dùng 4G): có nối Wi-Fi / mạng dây không. */
+    fun coMangNha(ctx: Context): Boolean = try {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val k = cm.getNetworkCapabilities(cm.activeNetwork)
+        k != null && (k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))
+    } catch (_: Throwable) { true }
+
     fun tim(ctx: Context) {
         dungTim()
+        if (!coMangNha(ctx)) { NhatKy.tt("Tìm TV: máy chưa nối Wi-Fi → không tìm"); return }
         val w = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         khoaDa = w.createMulticastLock("tim-tv").apply { setReferenceCounted(false); acquire() }
         val m = ctx.getSystemService(Context.NSD_SERVICE) as NsdManager; nsd = m

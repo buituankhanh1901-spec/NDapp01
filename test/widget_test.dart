@@ -221,6 +221,34 @@ void main() {
     expect(find.byKey(const Key('theVideo')), findsOneWidget);
   });
 
+  testWidgets('1.9.5 mở app → vào thẳng trang Video; Quay lại thì về trang Dịch', (t) async {
+    taoKhungMacDinh = KhungGia.tao;
+    ManHinhChinh.moVideoKhiMo = true;
+    addTearDown(() => ManHinhChinh.moVideoKhiMo = false);
+    await t.pumpWidget(const UngDung());
+    await t.pumpAndSettle();
+    expect(find.byType(ManHinhYoutube), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('theVideo')), findsOneWidget);
+  });
+
+  testWidgets('1.9.5 mở app vào trang Video rồi được chia sẻ link → trình phát nằm trên trang Video', (t) async {
+    taoKhungMacDinh = KhungGia.tao;
+    ManHinhChinh.moVideoKhiMo = true;
+    addTearDown(() => ManHinhChinh.moVideoKhiMo = false);
+    await t.pumpWidget(const UngDung());
+    await t.pumpAndSettle();
+    linkCho = 'https://youtu.be/GJLlxj_dtq8';
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+        DongCo.kenh.name, DongCo.kenh.codec.encodeMethodCall(const MethodCall('coLinkMoi')), (_) {});
+    await t.pumpAndSettle();
+    expect(find.byType(ManHinhPhat), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(ManHinhYoutube), findsOneWidget);
+  });
+
   testWidgets('V8 link không phải YouTube được chia sẻ → màn video cũ báo lỗi bằng lời', (t) async {
     linkCho = 'https://vimeo.com/1';
     await t.pumpWidget(const UngDung());

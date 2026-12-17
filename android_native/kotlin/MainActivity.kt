@@ -234,6 +234,11 @@ class MainActivity : FlutterActivity() {
                     "pgBoIm" -> { TrinhPhatGoc.boQuaIm(call.argument<Boolean>("co") == true); r.success(null) }
                     "pgLechTieng" -> { TrinhPhatGoc.lechTieng(call.argument<Number>("ms")?.toInt() ?: 0); r.success(null) }
                     "pgChup" -> TrinhPhatGoc.chup(this) { m -> r.success(m) }
+                    "pgLuuAnh" -> {   // 1.9.5 CK6: lưu ảnh khung video do app vẽ lại (khi PixelCopy lỗi)
+                        val anh = call.argument<ByteArray>("anh"); val id = call.argument<String>("id") ?: ""; val ms = (call.argument<Number>("ms") ?: 0).toLong()
+                        if (anh == null) r.success(mapOf("loi" to "anhHong"))
+                        else Thread { val m = ChupKhung.luuTuAnh(this, anh, id, ms); runOnUiThread { r.success(m) } }.start()
+                    }
                     "anhXem" -> { ChupKhung.xem(this, call.argument("uri") ?: ""); r.success(null) }
                     "anhChiaSe" -> { ChupKhung.chiaSe(this, call.argument("uri") ?: ""); r.success(null) }
                     "mangDiDong" -> r.success(try {

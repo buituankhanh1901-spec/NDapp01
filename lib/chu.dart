@@ -156,6 +156,8 @@ class Chu {
   static const cau = 'câu';
   static const dungDich = 'Dừng';
   static const daDichXong = 'Đã dịch xong';
+  static const tvCanWifi = 'Nối điện thoại vào cùng Wi-Fi với TV';
+  static const daSanNgonNgu = 'Video đã sẵn ngôn ngữ bạn chọn, không cần dịch';
   static const khongCoKhoaAi = 'Chưa có khoá AI nên sẽ dịch bằng Google Dịch (kém tự nhiên hơn). Thêm khoá Gemini hoặc Groq miễn phí ở "Cổng nối AI" để dịch hay hơn.';
   static const loiDichBai = {
     'banViecKhac': 'Đang dịch một video khác. Chờ dịch xong, hoặc mở lại video đó và bấm Dừng.',

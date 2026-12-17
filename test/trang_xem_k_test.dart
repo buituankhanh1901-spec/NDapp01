@@ -1,8 +1,10 @@
+import 'dart:typed_data';
 // 1.7.3 mẫu K: trang xem (B1–B11) + độ nét / tốc độ (A6, A7). Mã khớp KE-HOACH-1.7.3.md.
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dich_song_ngu/dich_bai.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dich_song_ngu/chu.dart';
 import 'package:dich_song_ngu/dong_co.dart';
@@ -82,12 +84,12 @@ void main() {
     });
   });
 
-  Future<void> mo(WidgetTester t, {TaoKhungPhat tao = KhungGia.tao, int n = 5}) async {
+  Future<void> mo(WidgetTester t, {TaoKhungPhat tao = KhungGia.tao, int n = 5, PhuDeVideo? pd}) async {
     PhienPhat.ban.dong(); // mỗi bài mở phiên mới (phiên phát dùng chung cả app)
     t.view.physicalSize = const Size(392, 1400) * 3;
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(home: ManHinhPhat(pd: pdGia(n), video: const VideoYt(id: 'GJLlxj_dtq8', ten: 'Video thử', kenh: 'Kênh thử'), taoKhung: tao)));
+    await t.pumpWidget(MaterialApp(home: ManHinhPhat(pd: pd ?? pdGia(n), video: const VideoYt(id: 'GJLlxj_dtq8', ten: 'Video thử', kenh: 'Kênh thử'), taoKhung: tao)));
     await t.pumpAndSettle();
   }
 
@@ -383,5 +385,25 @@ void main() {
     expect(pp.sapTiep, isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
+  });
+
+  test('1.9.5 chụp dự phòng: ảnh đen tuyền thì bỏ, có hình thì giữ', () {
+    final den = Uint8List(4 * 100 * 100);
+    expect(laAnhDen(den), true);
+    final co = Uint8List.fromList(den);
+    for (var i = 0; i < co.length; i += 4) {
+      if ((i ~/ 4) % 10 == 0) co[i] = 200;
+    }
+    expect(laAnhDen(co), false);
+  });
+
+  testWidgets('1.9.5 video đã là tiếng Việt: bấm Dịch không dịch vi→vi, bật phụ đề + báo', (t) async {
+    await mo(t, pd: PhuDeVideo(id: 'GJLlxj_dtq8', ma: 'vi', doan: [for (var i = 0; i < 5; i++) (bd: i * 4000, kt: i * 4000 + 3500, chu: 'Câu nói $i')]));
+    await PhienPhat.ban.datPhuDe(false);
+    await t.pump();
+    await bam(t, find.byKey(const Key('nutDich')));
+    expect(find.text(Chu.daSanNgonNgu), findsOneWidget);
+    expect(PhienPhat.ban.phuDeBat, true);
+    expect(DichBai.ban.dangDich('GJLlxj_dtq8'), false);
   });
 }

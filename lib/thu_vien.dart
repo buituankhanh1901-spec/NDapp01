@@ -172,7 +172,8 @@ class ThuVienApi {
   static Future<void> uuTienHdr(bool co) => _goi('pgUuTienHdr', {'co': co});
 
   // ---- TV ----
-  static Future<void> timTv() => _goi('tvTim');
+  /// 1.9.5: trả false khi máy chưa nối Wi-Fi (đang dùng 4G) → không tìm được TV.
+  static Future<bool> timTv() async => await _goi<bool>('tvTim') ?? true;
   static Future<void> dungTimTv() => _goi('tvDungTim');
   static Future<List<({String ma, String ten, String loai})>> dsTv() async =>
       [for (final m in (await _goi<List>('tvDs') ?? const [])) (ma: '${m['ma']}', ten: '${m['ten']}', loai: '${m['loai']}')];

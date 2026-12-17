@@ -75,7 +75,7 @@ class CauThuVien(private val a: Activity) {
             "pgKhaNang" -> { val k = TrinhPhatGoc.khaNang(a); NguonYoutube.mayHdr = k["hdr10"] == true || k["hlg"] == true; r.success(k) }
             "pgUuTienHdr" -> { NguonYoutube.uuTienHdr = c.argument<Boolean>("co") != false; r.success(null) }
             // ---- TV ----
-            "tvTim" -> { TruyenTv.tim(a); r.success(null) }
+            "tvTim" -> { TruyenTv.tim(a); r.success(TruyenTv.coMangNha(a)) }
             "tvDungTim" -> { TruyenTv.dungTim(); r.success(null) }
             "tvDs" -> r.success(TruyenTv.dsMap())
             "tvPhat" -> nen(r) {

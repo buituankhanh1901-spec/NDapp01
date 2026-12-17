@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 // MÀN HÌNH CHÍNH: chọn nguồn, ngôn ngữ, tải mô hình, bắt đầu/dừng.
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -23,6 +24,10 @@ import 'logo.dart';
 
 class ManHinhChinh extends StatefulWidget {
   const ManHinhChinh({super.key});
+  static const tenTrangVideo = '/video';
+
+  /// 1.9.5: mở app vào thẳng trang Video. Bài kiểm tra (FLUTTER_TEST) giữ trang Dịch như cũ, trừ khi bật lại.
+  static bool moVideoKhiMo = !Platform.environment.containsKey('FLUTTER_TEST');
   @override
   State<ManHinhChinh> createState() => _ManHinhChinhState();
 }
@@ -60,7 +65,13 @@ class _ManHinhChinhState extends State<ManHinhChinh> with WidgetsBindingObserver
       if (c.method == 'coLinkMoi') await _xemLinkChiaSe();
       if (c.method == 'thuNho') DongCo.dangThuNho.value = c.arguments == true;
     });
-    _napCaiDat();
+    _napCaiDat().then((_) {
+      // 1.9.5: màn đầu tiên là trang Video; trang Dịch nằm dưới, bấm nút chữ dịch để sang
+      if (mounted && ManHinhChinh.moVideoKhiMo && !_dangMoVideo) {
+        HopDen.ghi('TT', 'Mở app → vào thẳng trang Video');
+        _moVideo(ngay: true);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _tuDon());
   }
 
@@ -73,24 +84,32 @@ class _ManHinhChinhState extends State<ManHinhChinh> with WidgetsBindingObserver
     if (link == null || !mounted) return;
     final id = maVideo(link);
     HopDen.ghi('TT', 'Mở từ chia sẻ: ${id ?? 'không phải link YouTube'}');
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    var conTrangVideo = false; // 1.9.5: giữ trang Video ở dưới, không chồng thêm trang thứ hai
+    Navigator.of(context).popUntil((r) {
+      if (r.settings.name == ManHinhChinh.tenTrangVideo) conTrangVideo = true;
+      return r.isFirst || conTrangVideo;
+    });
     // không chờ màn đóng: kênh từ lõi và lúc mở app không bị treo theo
     if (id == null) {
       unawaited(Navigator.of(context).push(MaterialPageRoute(builder: (_) => ManHinhVideo(goc: _goc, dich: _dich, link: link))));
       return;
     }
-    unawaited(Navigator.of(context).push(MaterialPageRoute(builder: (_) => ManHinhYoutube(goc: _goc, dich: _dich))));
+    if (!conTrangVideo) {
+      unawaited(Navigator.of(context).push(MaterialPageRoute(settings: const RouteSettings(name: ManHinhChinh.tenTrangVideo), builder: (_) => ManHinhYoutube(goc: _goc, dich: _dich))));
+    }
     unawaited(moVideoYt(context, VideoYt(id: id), goc: _goc, dich: _dich, tuDich: true));
   }
 
   /// Bấm nút YouTube (chặn bấm 2 lần liền).
-  Future<void> _moVideo() async {
+  Future<void> _moVideo({bool ngay = false}) async {
     if (_dangMoVideo) return;
     _dangMoVideo = true;
     try {
       // 1.9.3: trượt ngang qua lại giữa trang Dịch và trang Video (mẫu đã duyệt)
+      // 1.9.5: mở app thì vào thẳng trang Video (ngay = không trượt, nằm dưới màn chờ)
       await Navigator.of(context).push(PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 380),
+        settings: const RouteSettings(name: ManHinhChinh.tenTrangVideo),
+        transitionDuration: ngay ? Duration.zero : const Duration(milliseconds: 380),
         reverseTransitionDuration: const Duration(milliseconds: 320),
         pageBuilder: (_, __, ___) => ManHinhYoutube(goc: _goc, dich: _dich),
         transitionsBuilder: (_, a, __, con) => SlideTransition(

@@ -283,6 +283,8 @@ object NguonYoutube {
     @Synchronized private fun docNho(id: String): StreamInfo? = boNho[id]?.takeIf { System.currentTimeMillis() - it.first < 30 * 60_000 }?.second
     /** 1.7.3 D: cho TaiVideo dùng chung bộ nhớ đệm. */
     fun layInfo(id: String): StreamInfo { bat(); return info(id) }
+    /** 1.9.5: lấy mới (bỏ bộ nhớ đệm) — dùng khi đường dẫn cũ bị 403 lúc tải. */
+    fun layInfoMoi(id: String): StreamInfo { bat(); return StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) } }
     private fun info(id: String): StreamInfo = docNho(id) ?: StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
 
     fun khoiDong() { val t0 = System.currentTimeMillis(); bat(); NhatKy.tt("Khởi động thư viện video: ${System.currentTimeMillis() - t0}ms") }

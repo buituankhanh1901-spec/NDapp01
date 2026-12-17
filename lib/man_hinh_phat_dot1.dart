@@ -205,6 +205,30 @@ extension _Dot1 on _ManHinhPhatState {
         ),
       );
 
+  /// CK6: chụp RepaintBoundary quanh khung video (Flutter vẽ cả lớp hình của trình phát), bỏ ảnh đen tuyền.
+  Future<Map?> _chupDuPhong(int ms) async {
+    try {
+      final ro = _khoaHinh.currentContext?.findRenderObject();
+      if (ro is! RenderRepaintBoundary || ro.size.isEmpty) return {'loi': 'chuaCoHinh'};
+      final dai = ro.size.longestSide;
+      final tiLe = (1920 / dai).clamp(1.0, MediaQuery.devicePixelRatioOf(context));
+      final anh = await ro.toImage(pixelRatio: tiLe);
+      final tho = await anh.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (tho == null || laAnhDen(tho.buffer.asUint8List())) {
+        anh.dispose();
+        HopDen.ghi('TT', 'Chụp dự phòng: ảnh đen tuyền → bỏ');
+        return {'loi': 'chuaCoHinh'};
+      }
+      final png = await anh.toByteData(format: ui.ImageByteFormat.png);
+      anh.dispose();
+      if (png == null) return null;
+      return await DongCo.kenh.invokeMethod<Map>('pgLuuAnh', {'anh': png.buffer.asUint8List(), 'id': _video.id, 'ms': ms});
+    } catch (e) {
+      HopDen.loi('Chụp khung hình (dự phòng): $e');
+      return null;
+    }
+  }
+
   Future<void> _chup() async {
     final ms = _ms;
     HopDen.thaoTac('Chụp khung hình ở ${gioPhut(ms)}');
@@ -215,6 +239,12 @@ extension _Dot1 on _ManHinhPhatState {
       HopDen.loi('Chụp khung hình: $e');
     }
     if (!mounted) return;
+    // 1.9.5 CK6: PixelCopy lỗi (hộp đen 17/12: "PixelCopy 3" trên Xiaomi Android 15) → vẽ lại khung video bằng Flutter rồi lưu
+    if ((r?['loi'] as String?)?.startsWith('pixelCopy') == true) {
+      HopDen.ghi('TT', 'Chụp khung hình: ${r?['loi']} → thử đường dự phòng');
+      r = await _chupDuPhong(ms) ?? r;
+      if (!mounted) return;
+    }
     final uri = r?['uri'] as String?;
     if (uri == null) {
       _baoNhanh(r?['loi'] == 'chuaCoHinh' ? Chu.chuaCoHinh : Chu.chupLoi);
@@ -463,4 +493,17 @@ double gioiHanNang(double v, double caoMan) => v.clamp(-16.0, caoMan * 0.5);
 String homNay([DateTime? d]) {
   final n = d ?? DateTime.now();
   return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+}
+
+
+/// CK6: ảnh gần như đen tuyền (lấy mẫu ~2000 điểm) → coi như chưa có hình.
+bool laAnhDen(Uint8List rgba) {
+  if (rgba.length < 4) return true;
+  final buoc = ((rgba.length ~/ 4) ~/ 2000).clamp(1, 1 << 30) * 4;
+  var sang = 0, dem = 0;
+  for (var i = 0; i + 2 < rgba.length; i += buoc) {
+    if (rgba[i] > 16 || rgba[i + 1] > 16 || rgba[i + 2] > 16) sang++;
+    dem++;
+  }
+  return sang * 100 < dem; // dưới 1% điểm có màu
 }

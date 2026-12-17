@@ -58,6 +58,21 @@ object ChupKhung {
         } catch (e: Throwable) { NhatKy.loi("Chụp khung hình", e); xong(mapOf("loi" to (e.message ?: "chup"))) }
     }
 
+    /** 1.9.5 (CK6): PixelCopy báo lỗi (vd 3 = bề mặt không giữ hình, gặp trên Xiaomi Android 15) → app vẽ lại khung
+     *  video thành ảnh PNG rồi gửi xuống đây để lưu y như ảnh chụp thường. */
+    fun luuTuAnh(ctx: Context, anh: ByteArray, id: String, ms: Long): Map<String, Any?> {
+        val goc = android.graphics.BitmapFactory.decodeByteArray(anh, 0, anh.size) ?: return mapOf("loi" to "anhHong")
+        val (r, c) = coAnh(goc.width, goc.height)
+        val bm = if (r == goc.width && c == goc.height) goc else Bitmap.createScaledBitmap(goc, r, c, true)
+        return try {
+            val uri = luu(ctx, bm, tenFile(id, ms))
+            val nho = Bitmap.createScaledBitmap(bm, 160, maxOf(1, 160 * c / maxOf(1, r)), true)
+            val o = ByteArrayOutputStream(); nho.compress(Bitmap.CompressFormat.JPEG, 80, o)
+            NhatKy.tt("Chụp khung hình (đường dự phòng) $id ở ${ms / 1000}s: ${r}x$c")
+            mapOf("uri" to uri.toString(), "nho" to o.toByteArray())
+        } catch (e: Throwable) { NhatKy.loi("Lưu ảnh chụp (dự phòng)", e); mapOf("loi" to (e.message ?: "luu")) }
+    }
+
     private fun luu(ctx: Context, bm: Bitmap, ten: String): Uri {
         val cv = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, ten)

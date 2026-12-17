@@ -27,6 +27,8 @@
 //  M16 chế độ học: ẩn tiếng Việt, che một từ tiếng Anh dài nhất; nút mắt để xem từng câu
 //  M17 lượt thích / không thích (Return YouTube Dislike) dưới tên kênh; lỗi → không hiện
 import 'dart:async';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -446,8 +448,20 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
       _baoNhanh(_dangLayPhuDe ? Chu.dangLayPhuDe : Chu.khongCoPhuDe);
       return;
     }
+    // 1.9.5 (hộp đen 17/12: bấm Dịch 5 lần, video tiếng Việt bị "dịch" vi→vi mà không thấy gì đổi):
+    // video đã sẵn ngôn ngữ đích → không dịch, bật phụ đề gốc; đã dịch xong → bật phụ đề + báo, không im lặng nữa
+    if (_pd.ma.split(RegExp('[-_]')).first.toLowerCase() == widget.dich) {
+      HopDen.ghi('TT', 'Bấm Dịch: phụ đề đã là ${_pd.ma}, không cần dịch → bật phụ đề');
+      if (!_pp.phuDeBat) _pp.datPhuDe(true);
+      _baoNhanh(Chu.daSanNgonNgu);
+      return;
+    }
     final b = _db.cua(_pd.id);
-    if (b != null && b.hoanTat) return;
+    if (b != null && b.hoanTat) {
+      if (!_pp.phuDeBat) _pp.datPhuDe(true);
+      _baoNhanh(Chu.daDichXong);
+      return;
+    }
     await _db.batDau(_pd, widget.dich);
     _db.uuTien(_pd.id, _ms); // M9: dịch chỗ đang xem trước
     _uuTienLuc = DateTime.now();
@@ -1076,7 +1090,8 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   // ---------- 1.6.5: điều khiển video, hàng nút, xem ngang, cửa sổ nhỏ ----------
   final _khoaVideo =
       GlobalKey(); // cùng một khung video ở mọi bố cục → không tải lại khi xoay
-  Widget get _video_ => KeyedSubtree(key: _khoaVideo, child: _khung.khung());
+  Widget get _video_ => KeyedSubtree(key: _khoaVideo, child: RepaintBoundary(key: _khoaHinh, child: _khung.khung())); // 1.9.5: _khoaHinh để chụp dự phòng
+  final _khoaHinh = GlobalKey(debugLabel: 'hinhVideo');
   int get _tongMs {
     if (_video.giay > 0) return _video.giay * 1000;
     final k = _khung;

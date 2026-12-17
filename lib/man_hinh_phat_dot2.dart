@@ -71,9 +71,10 @@ extension _Dot2 on _ManHinhPhatState {
 
   Future<void> _moTv() async {
     HopDen.thaoTac('Mở Phát lên TV');
-    ThuVienApi.timTv();
+    final coWifi = await ThuVienApi.timTv(); // 1.9.5: đang 4G → báo cần Wi-Fi, không quay tìm 12 giây
+    if (!mounted) return;
     var ds = <({String ma, String ten, String loai})>[];
-    var tim = true;
+    var tim = coWifi;
     Timer? hen;
     final chon = await showModalBottomSheet<({String ma, String ten})>(
       context: context,
@@ -97,7 +98,12 @@ extension _Dot2 on _ManHinhPhatState {
                 if (tim) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: MauK.tim)),
               ]),
             ),
-            if (!tim && ds.isEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 8), child: Text(Chu.khongThayTv, style: TextStyle(color: MauK.phu))),
+            if (!coWifi)
+              const Padding(
+                  key: Key('tvCanWifi'),
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Row(children: [Icon(Icons.wifi_off_rounded, color: MauK.phu), SizedBox(width: 12), Expanded(child: Text(Chu.tvCanWifi, style: TextStyle(color: MauK.chu, fontSize: 15)))]))
+            else if (!tim && ds.isEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 8), child: Text(Chu.khongThayTv, style: TextStyle(color: MauK.phu))),
             for (final t in ds)
               ListTile(
                 key: Key('tv_${t.ma}'),
