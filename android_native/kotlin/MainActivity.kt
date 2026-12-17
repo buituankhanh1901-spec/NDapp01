@@ -549,7 +549,9 @@ class MainActivity : FlutterActivity() {
         if (b.isEmpty()) return "khong"
         val luot = luotAm.incrementAndGet()
         val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
-        if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) { NhatKy.tt("Cảm ơn: máy im lặng, không phát tiếng"); return "imlang" }
+        // 1.9.6 (người dùng chọn A): kêu cả khi máy để im lặng / rung — theo âm lượng nhạc, không theo chuông
+        if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0) NhatKy.tt("Cảm ơn: âm lượng nhạc đang ở 0 nên không nghe thấy")
+        else if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) NhatKy.tt("Cảm ơn: máy để im lặng, vẫn phát theo âm lượng nhạc")
         val f = java.io.File(cacheDir, "tieng_cam_on.mp3")   // 1.7.4: tiếng cảm ơn mới (mp3), thay vo_tay.ogg
         if (!f.exists() || f.length() != b.size.toLong()) f.writeBytes(b)
         runOnUiThread {
