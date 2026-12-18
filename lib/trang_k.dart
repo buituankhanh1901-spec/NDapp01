@@ -10,6 +10,7 @@
 //  C9 Đề xuất sạch (mặc định tắt): ẩn Shorts + tiêu đề giật tít
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'anh_mang.dart';
 import 'co_man.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,7 +113,7 @@ class _TrangKState extends State<TrangK> {
     _baoChanDuoi();
     TaiVeK.ban.nap();
     _nghe = TaiVeK.ban.suKien.stream.listen((s) {
-      if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s)));
+      if (mounted) baoNhe(context, s);
     });
   }
 
@@ -1208,7 +1209,6 @@ class _TrangKenhState extends State<_TrangKenh> {
   /// Mục 14: nhập danh sách kênh từ Google Takeout (file subscriptions.csv).
   Future<void> _nhapTakeout() async {
     HopDen.thaoTac('Bấm Nhập từ Google Takeout');
-    final m = ScaffoldMessenger.maybeOf(context);
     final r = await DongCo.kenh.invokeMethod<Map>('chonTepChu').catchError((Object e) {
       HopDen.loi('Chọn file Takeout: $e');
       return null;
@@ -1218,11 +1218,11 @@ class _TrangKenhState extends State<_TrangKenh> {
     final ds = KhoRieng.docTakeout(chu);
     HopDen.ghi('TT', 'Takeout: file ${chu.length} ký tự, đọc ra ${ds.length} kênh${r['loi'] != null ? ' · lỗi ${r['loi']}' : ''}');
     if (ds.isEmpty) {
-      m?.showSnackBar(const SnackBar(content: Text(Chu.takeoutKhongCo)));
+      if (mounted) baoNhe(context, Chu.takeoutKhongCo);
       return;
     }
     final them = await KhoRieng.nhapKenh(ds);
-    m?.showSnackBar(SnackBar(content: Text('${Chu.takeoutDaThem} $them ${Chu.kenhChu}')));
+    if (mounted) baoNhe(context, '${Chu.takeoutDaThem} $them ${Chu.kenhChu}');
     await _tai();
   }
 
@@ -1404,7 +1404,7 @@ class _TrangToiState extends State<_TrangToi> {
     } catch (e) {
       HopDen.loi('Phát file: $e');
     }
-    if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(m.amThanh ? Chu.kDangNgheTep : Chu.kDangPhatTep)));
+    if (mounted) baoNhe(context, m.amThanh ? Chu.kDangNgheTep : Chu.kDangPhatTep);
   }
 
   @override

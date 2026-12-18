@@ -291,11 +291,13 @@ object TrinhPhatGoc {
             return HlsMediaSource.Factory(DefaultHttpDataSource.Factory().setUserAgent(NguonYoutube.UA).setAllowCrossProtocolRedirects(true)).createMediaSource(muc)
         }
         val muc = { u: String -> MediaItem.Builder().setUri(u).setMediaId(ph.id).setMediaMetadata(md).build() }
+        val bo = BoDoiLink({ NguonYoutube.dsLinkMoi(ph.id) })                              // 1.9.8: 403 → đổi link ngay khi tải
+        val fDash = NguonDoiLink(ytDash, bo); val fThang = NguonDoiLink(ytThang, bo)
         fun mot(l: NguonYoutube.Luong): MediaSource =
             if (l.dash != null) {
                 val bk = DashManifestParser().parse(Uri.parse(l.url), l.dash.byteInputStream())
-                DashMediaSource.Factory(DefaultDashChunkSource.Factory(ytDash), ytDash).createMediaSource(bk, muc(l.url))
-            } else ProgressiveMediaSource.Factory(ytThang).createMediaSource(muc(l.url))
+                DashMediaSource.Factory(DefaultDashChunkSource.Factory(fDash), fDash).createMediaSource(bk, muc(l.url))
+            } else ProgressiveMediaSource.Factory(fThang).createMediaSource(muc(l.url))
         val h = ph.hinh; val t = ph.tieng
         return if (h != null && t != null) MergingMediaSource(true, mot(h), mot(t)) else mot(ph.gop!!)
     }

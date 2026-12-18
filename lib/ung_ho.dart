@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'logo.dart';
 import 'cam_on.dart';
 import 'package:flutter/services.dart';
@@ -119,7 +120,7 @@ class _ManHinhUngHoState extends State<ManHinhUngHo> {
       kq = 'loi';
     }
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(kq == 'ok' ? Chu.daLuuQr : Chu.khongLuuQr)));
+    baoNhe(context, kq == 'ok' ? Chu.daLuuQr : Chu.khongLuuQr);
     if (kq == 'ok') moCamOn(context); // 1.6.13 CO1: lưu QR thành công → hoạt ảnh cảm ơn; CO2 lỗi thì không
   }
 

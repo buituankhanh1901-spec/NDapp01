@@ -32,6 +32,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cau_hinh.dart';
@@ -275,13 +276,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
 
   void _suKienPhien(({String chu, String? nutChu, VoidCallback? nut}) e) {
     if (!mounted) return;
-    final m = ScaffoldMessenger.maybeOf(context);
-    m?.hideCurrentSnackBar();
-    m?.showSnackBar(SnackBar(
-      content: Text(e.chu),
-      duration: const Duration(seconds: 5),
-      action: e.nut == null ? null : SnackBarAction(label: e.nutChu ?? Chu.hoanTac, onPressed: e.nut!),
-    ));
+    baoNhe(context, e.chu, nut: e.nut == null ? null : (e.nutChu ?? Chu.hoanTac), bamNut: e.nut, lau: e.nut == null ? const Duration(seconds: 3) : null);
   }
 
   Future<void> _napThongTin() async {
@@ -469,10 +464,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   }
 
   void _baoNhanh(String s) {
-    final m = ScaffoldMessenger.maybeOf(context);
-    m?.hideCurrentSnackBar();
-    m?.showSnackBar(
-        SnackBar(content: Text(s), duration: const Duration(seconds: 3)));
+    baoNhe(context, s);
   }
 
   Future<void> _bamThuNho() async {

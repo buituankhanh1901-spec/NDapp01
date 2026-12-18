@@ -3,6 +3,7 @@
 //  - Bấm nút: hộp nhắc "Nên dùng tài khoản Google phụ" (Huỷ / Tiếp tục) → trang đăng nhập của Google
 //  - Đã đăng nhập: chữ cái đầu, tên, email, nút đăng xuất, công tắc "Khi bị chặn" | "Luôn dùng"
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'chu.dart';
 import 'hop_den.dart';
 import 'tai_khoan.dart';
@@ -36,9 +37,9 @@ class TheTaiKhoan extends StatelessWidget {
     final kq = await TaiKhoan.ban.dangNhap();
     if (!context.mounted) return;
     if (kq == 'chan') {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text(Chu.tkBiChan)));
+      baoNhe(context, Chu.tkBiChan);
     } else if (kq == 'loi') {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text(Chu.tkLoi)));
+      baoNhe(context, Chu.tkLoi);
     }
   }
 

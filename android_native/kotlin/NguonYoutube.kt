@@ -168,8 +168,8 @@ object NguonYoutube {
             val r = SearchInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, p)
             return Trang(doi(r.items), giuTrang(k, r.nextPage))
         }
-        val (qh, r, _) = timDau(q, listOf("videos"), null)
-        return Trang(doi(r.relatedItems), giuTrang(qh, r.nextPage))
+        val (qh, r, _) = timNho(q, listOf("videos"), null)
+        return Trang(doi(r.relatedItems), giuTrang(qh, r.nextPage)).also { t -> taiSan(t.muc.filter { !it.live }.map { it.id }) }
     }
 
     // 1.9.7 TÌM BỊ CHẶN TUỔI (hộp đen 18/12: "lĩnh nam chích quái" 0 kết quả, YouTube trên điện thoại vẫn ra):
@@ -185,6 +185,23 @@ object NguonYoutube {
 
     @Volatile var choThuLai = 250L   // bài kiểm tra đặt 0
     private val khoaTaiKhoan = Any()
+    private val boTim = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "timSongSong").apply { isDaemon = true } }
+
+    // 1.9.8 TB5: nhớ kết quả tìm 5 phút (tìm lại, quay lại trang tìm → ra ngay). Không nhớ lượt bị đòi xác nhận tuổi.
+    private class DaTim(val luc: Long, val qh: org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, val r: SearchInfo)
+    private val nhoTim = object : LinkedHashMap<String, DaTim>(16, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, DaTim>?) = size > 20
+    }
+    @Volatile var nhoTimMs = 5 * 60_000L   // bài kiểm tra đặt 0 để luôn tìm mới
+    private fun timNho(q: String, loai: List<String>, sp: String?): Triple<org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, SearchInfo, Boolean> {
+        val khoa = "$q\u0000${loai.joinToString()}\u0000${sp ?: ""}"
+        val t0 = System.currentTimeMillis()
+        synchronized(nhoTim) { nhoTim[khoa]?.takeIf { t0 - it.luc < nhoTimMs } }?.let { NhatKy.tt("Tìm: lấy kết quả đã nhớ (0ms)"); return Triple(it.qh, it.r, false) }
+        val kq = timDau(q, loai, sp)
+        NhatKy.tt("Tìm xong sau ${System.currentTimeMillis() - t0}ms: ${kq.second.relatedItems.size} mục")
+        if (!kq.third && kq.second.relatedItems.isNotEmpty()) synchronized(nhoTim) { nhoTim[khoa] = DaTim(t0, kq.first, kq.second) }
+        return kq
+    }
 
     private fun timDau(q: String, loai: List<String>, sp: String?): Triple<org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, SearchInfo, Boolean> {
         fun mot(qq: String, taiKhoan: Boolean = false): Pair<org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, SearchInfo> {
@@ -201,20 +218,39 @@ object NguonYoutube {
         var kq = mot(q)
         if (!biChanTuoi(kq.second)) return Triple(kq.first, kq.second, false)
         val kd = boDauTim(q)
-        val luot = buildList {
-            if (TaiKhoanYt.coDangNhap() && !TaiKhoanYt.luon) add(q to true)                               // TB1
-            repeat(3) { add((if (kd != q) kd else q) to false); add(q to false) }                          // TB2
-        }.take(5)
-        for ((i, l) in luot.withIndex()) {
-            if (choThuLai > 0) Thread.sleep(choThuLai * (i + 1))   // giãn dần: lượt bị chặn hay đi thành chùm
-            val k = mot(l.first, l.second)
-            if (!biChanTuoi(k.second)) {
-                NhatKy.tt("Tìm: YouTube đòi xác nhận tuổi → lượt ${i + 2}${if (l.second) " (tài khoản Google)" else if (l.first != q) " (không dấu)" else ""} ra kết quả")
-                return Triple(k.first, k.second, false)
-            }
+        var con = 5                                                                                     // tổng tối đa 6 lượt như trước
+        if (TaiKhoanYt.coDangNhap() && !TaiKhoanYt.luon) {                                              // TB1: chạy riêng (cờ tài khoản dùng chung)
+            con--
+            val k = mot(q, true)
+            if (!biChanTuoi(k.second)) { NhatKy.tt("Tìm: YouTube đòi xác nhận tuổi → lượt tài khoản Google ra kết quả"); return Triple(k.first, k.second, false) }
             kq = k
         }
-        NhatKy.tt("Tìm: YouTube đòi xác nhận tuổi cả ${luot.size + 1} lượt")
+        // TB2 (1.9.8 TB4): các lượt ẩn danh chạy SONG SONG từng đợt tối đa 3, lượt nào ra kết quả trước thì lấy ngay
+        val an = List(con) { i -> if (kd != q && i % 2 == 0) kd else q }
+        var daChay = 0
+        for ((d, dot) in an.chunked(3).withIndex()) {
+            if (d > 0 && choThuLai > 0) Thread.sleep(choThuLai * 2)                                     // đợt sau giãn ra: lượt bị chặn hay đi thành chùm
+            val cs = java.util.concurrent.ExecutorCompletionService<Pair<org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, SearchInfo>>(boTim)
+            val fs = dot.map { qq -> cs.submit { mot(qq) } }
+            var loiDau: Throwable? = null
+            var coKq = false
+            try {
+                repeat(fs.size) {
+                    val k = try { cs.take().get() } catch (e: java.util.concurrent.ExecutionException) { loiDau = loiDau ?: e.cause; null }
+                    if (k != null) {
+                        coKq = true
+                        if (!biChanTuoi(k.second)) {
+                            NhatKy.tt("Tìm: YouTube đòi xác nhận tuổi → đợt ${d + 1} (${dot.size} lượt cùng lúc) ra kết quả")
+                            return Triple(k.first, k.second, false)
+                        }
+                        kq = k
+                    }
+                }
+            } finally { fs.forEach { it.cancel(true) } }
+            daChay += dot.size
+            if (!coKq && loiDau != null) throw loiDau!!                                                 // cả đợt lỗi mạng → báo lỗi như trước
+        }
+        NhatKy.tt("Tìm: YouTube đòi xác nhận tuổi cả ${daChay + 1 + (5 - con)} lượt")
         return Triple(kq.first, kq.second, true)                                                       // TB3
     }
 
@@ -227,7 +263,7 @@ object NguonYoutube {
             val r = SearchInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, p)
             r.items to giuTrang(k, r.nextPage)
         } else {
-            val (qh, r, c) = timDau(q, listOf("all"), LocTim.ma(loc))   // 1.9.7: chống trang đòi xác nhận tuổi
+            val (qh, r, c) = timNho(q, listOf("all"), LocTim.ma(loc))   // 1.9.7: chống trang đòi xác nhận tuổi
             chan = c
             r.relatedItems to giuTrang(qh, r.nextPage)
         }
@@ -235,7 +271,9 @@ object NguonYoutube {
             mapOf("url" to it.url, "ten" to it.name, "anh" to anhNho(it.thumbnails), "sub" to it.subscriberCount, "so" to it.streamCount)
         }
         if (chan) return mapOf("muc" to emptyList<Any>(), "kenh" to emptyList<Any>(), "ds" to emptyList<Any>(), "tiep" to null, "loi" to "chanTuoi")
-        return mapOf("muc" to doiCoTruc(items).distinctBy { it["id"] }, "kenh" to kenh, "ds" to doiDs(items), "tiep" to tiep)
+        val muc = doiCoTruc(items).distinctBy { it["id"] }
+        if (maTrang == null) taiSan(muc.filter { it["live"] != true && it["truc"] != true }.mapNotNull { it["id"] as? String })   // TS1
+        return mapOf("muc" to muc, "kenh" to kenh, "ds" to doiDs(items), "tiep" to tiep)
     }
 
     /** 1.7.3.8 (16): ảnh xem trước khi kéo thanh tua (bảng ảnh nhỏ của YouTube). Lấy bộ nét nhất ≤ 180px. */
@@ -328,14 +366,34 @@ object NguonYoutube {
     fun layInfo(id: String): StreamInfo { bat(); return info(id) }
     /** 1.9.5: lấy mới (bỏ bộ nhớ đệm) — dùng khi đường dẫn cũ bị 403 lúc tải. */
     fun layInfoMoi(id: String): StreamInfo { bat(); return StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) } }
+    /** 1.9.8 DL1: mọi link luồng mới của video (để đổi link khi đang phát bị 403). */
+    fun dsLinkMoi(id: String): List<String> = layInfoMoi(id).let { i -> (i.videoOnlyStreams + i.audioStreams + i.videoStreams).map { it.content } }
     private fun info(id: String): StreamInfo = docNho(id) ?: StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
 
     fun khoiDong() { val t0 = System.currentTimeMillis(); bat(); NhatKy.tt("Khởi động thư viện video: ${System.currentTimeMillis() - t0}ms") }
     /** Tải sẵn thông tin một video (bỏ qua nếu đã có trong bộ nhớ đệm). Lỗi không sao: lần mở thật sẽ tải lại. */
     fun chuanBi(id: String) {
-        if (id.length != 11 || docNho(id) != null) return
+        if (id.length != 11) return
+        sanLuong[id]?.let { if (System.currentTimeMillis() - it.first < SAN_MS) return }
         bat(); val t0 = System.currentTimeMillis()
-        try { info(id); NhatKy.tt("Chuẩn bị trước $id: ${System.currentTimeMillis() - t0}ms") } catch (e: Throwable) { NhatKy.tt("Chuẩn bị trước $id lỗi: ${e.javaClass.simpleName}") }
+        try {
+            val i = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
+            if (sanLuong.size > 12) sanLuong.clear()
+            sanLuong[id] = System.currentTimeMillis() to i
+            NhatKy.tt("Chuẩn bị trước $id: ${System.currentTimeMillis() - t0}ms")
+        } catch (e: Throwable) { NhatKy.tt("Chuẩn bị trước $id lỗi: ${e.javaClass.simpleName}") }
+    }
+
+    // 1.9.8 TS1: thông tin video tải sẵn (video kế tiếp, 2 video đầu kết quả tìm) được lần mở ĐẦU TIÊN dùng luôn → bấm là phát,
+    //  không chờ lấy thông tin. Chỉ dùng MỘT lần: lần mở lại (đổi độ nét, G6 sau 403) luôn lấy mới.
+    const val SAN_MS = 4 * 60_000L
+    private val sanLuong = ConcurrentHashMap<String, Pair<Long, StreamInfo>>()
+    private val boSan = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "taiSan").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    @Volatile var taiSanBat = true   // bài kiểm tra đặt false
+    /** Tải sẵn nền vài video đầu (không chặn, lỗi bỏ qua). */
+    fun taiSan(ids: List<String>) {
+        if (!taiSanBat) return
+        for (id in ids.distinct().take(2)) boSan.execute { chuanBi(id) }
     }
 
     fun thongTin(id: String): Map<String, Any?> {
@@ -449,7 +507,9 @@ object NguonYoutube {
 
     fun layLuong(id: String): Phat {
         bat()
-        val i = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
+        val san = sanLuong.remove(id)?.takeIf { System.currentTimeMillis() - it.first < SAN_MS }?.second   // TS1
+        if (san != null) NhatKy.tt("Mở $id bằng thông tin tải sẵn")
+        val i = san ?: StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").also { ghiNho(id, it) }
         if (i.streamType == StreamType.LIVE_STREAM || i.streamType == StreamType.AUDIO_LIVE_STREAM) {               // Y6 (1.7.7)
             val hls = i.hlsUrl?.takeIf { it.isNotEmpty() } ?: throw IllegalStateException("video trực tiếp")
             return Phat(id, i.name, i.uploaderName ?: "", 0, anhNho(i.thumbnails), null, null, null, hls = hls)

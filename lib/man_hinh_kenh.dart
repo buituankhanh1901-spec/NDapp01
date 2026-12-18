@@ -9,6 +9,7 @@
 //  KN8 (1.7.3.8 mục 12) kính lúp trên đầu trang kênh → tìm video CHỈ trong kênh này
 //  KN9 (mục 13) Danh sách phát: "Trộn bài" = phát theo thứ tự ngẫu nhiên
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'anh_mang.dart';
 import 'chu.dart';
 import 'dong_co.dart';
@@ -587,7 +588,7 @@ class _GioiThieuState extends State<_GioiThieu> with AutomaticKeepAliveClientMix
         _xemDich = true;
       }
     });
-    if (_banDich == null && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Chu.dichLoi)));
+    if (_banDich == null && mounted) baoNhe(context, Chu.dichLoi);
   }
 
   @override

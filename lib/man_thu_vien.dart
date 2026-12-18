@@ -10,6 +10,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'chu.dart';
 import 'hop_den.dart';
 import 'man_hinh_video.dart' show gioPhut;
@@ -733,7 +734,7 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
     setState(() => _dangChep = false);
     await _napDs();
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(r == 'ok' ? Chu.daCatRieng : r == 'conGoc' ? Chu.daCatConGoc : Chu.khongCatDuoc)));
+    baoNhe(context, r == 'ok' ? Chu.daCatRieng : r == 'conGoc' ? Chu.daCatConGoc : Chu.khongCatDuoc);
   }
 
   Future<void> _themTuMay() async {

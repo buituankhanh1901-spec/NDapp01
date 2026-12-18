@@ -486,7 +486,7 @@ class DichService : Service() {
             NhatKy.tt(if (cho != null) "Lưu phụ đề: ${p.soCau} câu → $cho" else "Lưu phụ đề lỗi (${p.soCau} câu)")
             if (cho != null) {
                 getSharedPreferences("phu_de", 0).edit().putString("cuoi", cho).putInt("soCau", p.soCau).apply()
-                chinh.post { try { android.widget.Toast.makeText(applicationContext, "Đã lưu phụ đề song ngữ: $cho", android.widget.Toast.LENGTH_LONG).show() } catch (_: Throwable) {} }
+                chinh.post { try { android.widget.Toast.makeText(applicationContext, "Đã lưu phụ đề song ngữ", android.widget.Toast.LENGTH_SHORT).show() } catch (_: Throwable) {} }
             }
         }.start()
     }

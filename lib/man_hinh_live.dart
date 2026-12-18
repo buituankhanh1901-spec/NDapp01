@@ -16,6 +16,7 @@
 //  LI10 còn mỗi nghe trên máy mà chưa có gói → thẻ "Cần tải gói nghe … · NN MB" + "Tải" → thanh tải nhỏ màu cam
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'package:flutter/services.dart';
 import 'cai_dat_ai.dart';
 import 'cai_dat_phien_dich.dart';
@@ -350,16 +351,15 @@ class _ManHinhLiveState extends State<ManHinhLive> {
 
   Widget _the({required Key key, required IconData bieu, required Color mau, required Color nen, required String chu, Widget? phai, Widget? duoi}) => Material(
         key: key,
-        color: const Color(0xFF2B2C32),
-        elevation: 6,
-        borderRadius: BorderRadius.circular(14),
+        color: MauBao.nen, // 1.9.8: cùng kiểu thông báo nhẹ
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: MauBao.vien, width: 0.5)),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              Container(width: 36, height: 36, decoration: BoxDecoration(color: nen, shape: BoxShape.circle), child: Icon(bieu, size: 20, color: mau)),
+              Container(width: 30, height: 30, decoration: BoxDecoration(color: nen, shape: BoxShape.circle), child: Icon(bieu, size: 17, color: mau)),
               const SizedBox(width: 10),
-              Expanded(child: Text(chu, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: MauK.chu, height: 1.3))),
+              Expanded(child: Text(chu, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: MauBao.chu, height: 1.3))),
               if (phai != null) phai,
             ]),
             if (duoi != null) Padding(padding: const EdgeInsets.fromLTRB(0, 10, 4, 0), child: duoi),

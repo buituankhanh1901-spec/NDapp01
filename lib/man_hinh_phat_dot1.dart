@@ -253,36 +253,23 @@ extension _Dot1 on _ManHinhPhatState {
     _datK(() => _chop = true);
     Timer(const Duration(milliseconds: 380), () => _datK(() => _chop = false));
     final nho = r?['nho'];
-    final m = ScaffoldMessenger.maybeOf(context);
-    m?.hideCurrentSnackBar();
-    m?.showSnackBar(SnackBar(
+    baoNhe(
+      context,
+      '${Chu.daLuuAnh} ${gioPhut(ms)}',
       key: const Key('theDaChup'),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xFF2B2C32),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-      duration: const Duration(seconds: 4),
-      content: Row(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: SizedBox(width: 64, height: 36, child: nho is Uint8List && nho.isNotEmpty ? Image.memory(nho, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black)) : const ColoredBox(color: Colors.black)),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Text('${Chu.daLuuAnh} ${gioPhut(ms)}', style: const TextStyle(color: MauK.chu, fontSize: 14.5, fontWeight: FontWeight.w500))),
-        TextButton(
-          key: const Key('nutXemAnh'),
-          onPressed: () => DongCo.kenh.invokeMethod('anhXem', {'uri': uri}).catchError((_) => null),
-          child: const Text(Chu.xem, style: TextStyle(color: MauK.tim, fontWeight: FontWeight.w600)),
-        ),
-        IconButton(
-          key: const Key('nutChiaSeAnh'),
-          tooltip: Chu.kChiaSe,
-          color: MauK.tim,
-          icon: const Icon(Icons.share_outlined, size: 20),
-          onPressed: () => DongCo.kenh.invokeMethod('anhChiaSe', {'uri': uri}).catchError((_) => null),
-        ),
-      ]),
-    ));
+      lau: const Duration(seconds: 4),
+      dau: SizedBox(width: 50, height: 28, child: nho is Uint8List && nho.isNotEmpty ? Image.memory(nho, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black)) : const ColoredBox(color: Colors.black)),
+      nut: Chu.xem,
+      khoaNut: const Key('nutXemAnh'),
+      bamNut: () => DongCo.kenh.invokeMethod('anhXem', {'uri': uri}).catchError((_) => null),
+      cuoi: IconButton(
+        key: const Key('nutChiaSeAnh'),
+        tooltip: Chu.kChiaSe,
+        color: MauBao.nut,
+        icon: const Icon(Icons.share_outlined, size: 19),
+        onPressed: () => DongCo.kenh.invokeMethod('anhChiaSe', {'uri': uri}).catchError((_) => null),
+      ),
+    );
   }
 
   // ---------- Đ10: chia sẻ đúng giây ----------

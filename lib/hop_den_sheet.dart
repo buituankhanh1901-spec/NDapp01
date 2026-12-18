@@ -1,5 +1,6 @@
 // Bảng trượt lên hiển thị hộp đen + nút copy.
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'package:flutter/services.dart';
 import 'cau_hinh.dart';
 import 'chu.dart';
@@ -29,7 +30,7 @@ Future<void> moHopDen(BuildContext context) async {
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: noiDung));
             if (ctx.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Chu.daCopy)));
+              baoNhe(context, Chu.daCopy);
               Navigator.pop(ctx);
             }
           },

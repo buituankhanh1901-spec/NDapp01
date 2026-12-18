@@ -4,6 +4,7 @@
 //  KT3 bỏ theo dõi → thanh "Đã bỏ theo dõi" + Hoàn tác, kênh về đúng chỗ cũ
 //  KT4 chưa theo dõi kênh nào / lọc không khớp → dòng chữ báo, không để trống
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'chu.dart';
 import 'hop_den.dart';
 import 'man_hinh_youtube.dart' show MauYt;
@@ -183,21 +184,11 @@ class _TheKenhState extends State<TheKenh> {
     await KhoRieng.theoDoi(k, false);
     widget.daDoi();
     if (!mounted) return;
-    final m = ScaffoldMessenger.maybeOf(context);
-    m?.hideCurrentSnackBar();
-    m?.showSnackBar(SnackBar(
-      key: const Key('snackBoTheoDoi'),
-      content: Text('${Chu.daBoTheoDoi} ${k.ten}', maxLines: 2, overflow: TextOverflow.ellipsis),
-      duration: const Duration(seconds: 6),
-      action: SnackBarAction(
-        label: Chu.hoanTac,
-        onPressed: () async {
-          HopDen.thaoTac('Hoàn tác bỏ theo dõi ${k.ten}');
-          await KhoRieng.theoDoi(k, true, viTri: viTri < 0 ? 0 : viTri);
-          widget.daDoi();
-        },
-      ),
-    ));
+    baoNhe(context, '${Chu.daBoTheoDoi} ${k.ten}', key: const Key('snackBoTheoDoi'), nut: Chu.hoanTac, bamNut: () async {
+      HopDen.thaoTac('Hoàn tác bỏ theo dõi ${k.ten}');
+      await KhoRieng.theoDoi(k, true, viTri: viTri < 0 ? 0 : viTri);
+      widget.daDoi();
+    });
   }
 
   @override

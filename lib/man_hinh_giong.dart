@@ -1,5 +1,6 @@
 // THƯ VIỆN GIỌNG ĐỌC: chọn máy đọc (máy / Gemini / ElevenLabs), nghe thử từng giọng với cảm xúc, gán giọng nữ / nam.
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'cai_dat_giong.dart';
 import 'cau_hinh.dart';
 import 'chu.dart';
@@ -106,7 +107,7 @@ class _ManHinhGiongState extends State<ManHinhGiong> {
     if (!mounted) return;
     setState(() => _dangNghe = null);
     if (r != 'ok') {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r == 'thieuGiong' ? Chu.thieuGiong : r), duration: const Duration(seconds: 6)));
+      baoNhe(context, r == 'thieuGiong' ? Chu.thieuGiong : r, lau: const Duration(seconds: 5));
     }
   }
 

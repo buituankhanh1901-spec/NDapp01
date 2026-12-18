@@ -23,6 +23,12 @@ class ThanhPhatNho extends StatelessWidget {
   const ThanhPhatNho({super.key});
   /// T4: chiều cao thanh thẻ dưới của trang YouTube K (0 = không có).
   static final chanDuoi = ValueNotifier<double>(0);
+  /// 1.9.8: phần mép dưới đang bị thanh thẻ + thanh phát nhỏ chiếm (để thông báo nhẹ nằm ngay trên, không bị che).
+  static double get chiemDuoi {
+    final p = PhienPhat.ban, cd = chanDuoi.value;
+    final coMini = p.coMini && p.video != null && p.khung != null && !DongCo.dangThuNho.value && !noi.value;
+    return coMini ? (cd > 0 ? cd + 62 : 78) : cd;
+  }
   /// Mục 11: dạng khung nổi + vị trí (góc trên trái) + chiều rộng. null = chưa đặt (mặc định góc dưới phải).
   static final noi = ValueNotifier<bool>(false);
   static final viTri = ValueNotifier<Offset?>(null);

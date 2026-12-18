@@ -11,6 +11,7 @@
 //  U6 thanh điều hướng của điện thoại không che nội dung cuối danh sách
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'anh_mang.dart';
 import 'co_man.dart';
 import 'cau_hinh.dart';
@@ -259,7 +260,7 @@ class _ManHinhTimState extends State<ManHinhTim> {
       final r = await DongCo.kenh.invokeMethod<Map>('ngheGiong');
       final chu = (r?['chu'] as String?)?.trim() ?? '';
       if (r?['loi'] != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r!['loi']}')));
+        baoNhe(context, '${r!['loi']}');
         return;
       }
       if (chu.isEmpty || !mounted) return;
@@ -383,7 +384,7 @@ class _ManHinhTimState extends State<ManHinhTim> {
     final t0 = DateTime.now();
     final r = await NguonYt.timLoc(_daTim, _loc, trang: tiep ? _tiep : null);
     if (!mounted) return;
-    if (NguonYt.vuaBoLoc) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text(Chu.locTamHong)));
+    if (NguonYt.vuaBoLoc) baoNhe(context, Chu.locTamHong);
     HopDen.ghi('TT',
         'Tìm "$_daTim"${tiep ? ' trang sau' : ''} (lọc: ${_loc.moTa}): ${r.ds.length} video, ${r.kenh.length} kênh, ${r.dsPhat.length} danh sách sau ${DateTime.now().difference(t0).inMilliseconds}ms');
     setState(() {

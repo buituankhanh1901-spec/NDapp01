@@ -6,6 +6,7 @@
 //  N3 trang kênh tải lỗi → chữ báo + Thử lại; cuộn gần cuối → tải trang sau một lần
 //  N4 menu mở từ màn phát của chính video đó → "Phát nền"/"Cửa sổ nhỏ" áp dụng ngay, không mở lại video
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'anh_mang.dart';
 import 'chu.dart';
 import 'hop_den.dart';
@@ -15,9 +16,7 @@ import 'youtube.dart';
 export 'man_hinh_kenh.dart';
 
 void baoNhanh(BuildContext context, String chu) {
-  final m = ScaffoldMessenger.maybeOf(context);
-  m?.hideCurrentSnackBar();
-  m?.showSnackBar(SnackBar(content: Text(chu), duration: const Duration(seconds: 2)));
+  baoNhe(context, chu);
 }
 
 Future<void> moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', String dich = 'vi', void Function(CheDoMo)? apDungTaiCho}) async {
@@ -85,9 +84,7 @@ Future<void> moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', St
 }
 
 void _baoHoanTac(BuildContext context, String chu, Future<void> Function() hoanTac) {
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(chu), action: SnackBarAction(label: Chu.hoanTac, onPressed: hoanTac)));
+  baoNhe(context, chu, nut: Chu.hoanTac, bamNut: hoanTac);
 }
 
 void _moVoiCheDo(BuildContext context, VideoYt v, CheDoMo c, String goc, String dich, void Function(CheDoMo)? taiCho) {

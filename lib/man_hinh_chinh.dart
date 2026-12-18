@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 // MÀN HÌNH CHÍNH: chọn nguồn, ngôn ngữ, tải mô hình, bắt đầu/dừng.
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bo_tron.dart';
 import 'cai_dat_ai.dart';
@@ -109,8 +110,8 @@ class _ManHinhChinhState extends State<ManHinhChinh> with WidgetsBindingObserver
       // 1.9.5: mở app thì vào thẳng trang Video (ngay = không trượt, nằm dưới màn chờ)
       await Navigator.of(context).push(PageRouteBuilder<void>(
         settings: const RouteSettings(name: ManHinhChinh.tenTrangVideo),
-        transitionDuration: ngay ? Duration.zero : const Duration(milliseconds: 380),
-        reverseTransitionDuration: const Duration(milliseconds: 320),
+        transitionDuration: ngay ? Duration.zero : const Duration(milliseconds: 280), // 1.9.8: nhanh hơn (380 → 280)
+        reverseTransitionDuration: const Duration(milliseconds: 240),
         pageBuilder: (_, __, ___) => ManHinhYoutube(goc: _goc, dich: _dich),
         transitionsBuilder: (_, a, __, con) => SlideTransition(
             position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic)),
@@ -127,7 +128,7 @@ class _ManHinhChinhState extends State<ManHinhChinh> with WidgetsBindingObserver
     final dang = {if (db.tienDo.dang) db.tienDo.id};
     final so = await TuDon.chay(dang);
     if (so > 0 && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('${Chu.daXoaTuan} ($so video)')));
+      baoNhe(context, '${Chu.daXoaTuan} ($so video)');
     }
   }
 
