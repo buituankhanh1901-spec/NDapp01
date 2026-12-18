@@ -10,10 +10,18 @@ package com.dichsongngu.dich_song_ngu
 //  MC3 TV ngắt giữa chừng (tua, tắt) → đóng luồng, không văng, không rò luồng
 //  MC4 cổng 47801 bận → lấy cổng ngẫu nhiên
 //  MC5 HEAD → chỉ trả đầu (TV hay hỏi trước kích thước)
+// 1.9.7 (báo cáo quét 18/12, T3 + T6):
+//  MC6 bình thường chỉ nghe ở 127.0.0.1 (máy khác trong Wi-Fi không vào được)
+//  MC7 chỉ khi phát lên TV mới mở thêm cổng ra Wi-Fi, với MÃ RIÊNG mỗi lần phát, và chỉ trả đúng các đường đã đưa cho TV;
+//      ngắt TV → đóng cổng Wi-Fi, mã cũ hết hiệu lực
+//  MC8 khoá két Riêng tư → gỡ mọi đường "r/…" (ảnh, video Riêng tư)
+//  MC9 giới hạn: tối đa 16 luồng trong máy + 6 luồng cho TV, tối đa 100 dòng đầu mỗi yêu cầu (chống làm quá tải)
 
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -53,21 +61,64 @@ object MayChu {
         }
     }
 
-    val ma: String = ByteArray(9).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }   // MC2
+    private fun maMoi() = ByteArray(9).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+    val ma: String = maMoi()   // MC2
     private val bang = ConcurrentHashMap<String, () -> NguonPhat?>()
     @Volatile private var sv: ServerSocket? = null
-    private val tho = Executors.newCachedThreadPool()
+    private val tho = Executors.newFixedThreadPool(16)                                              // MC9
     var cong = 0; private set
+    // MC7: cổng ra Wi-Fi chỉ trong lúc phát lên TV
+    @Volatile private var svTv: ServerSocket? = null
+    private val thoTv = Executors.newFixedThreadPool(6)
+    @Volatile private var maTv: String = maMoi()
+    private val choTvDuong: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    @Volatile var congTv = 0; private set
+    private val ketNoiTv: MutableSet<Socket> = ConcurrentHashMap.newKeySet()   // 1.9.7: ngắt TV thì cắt cả các luồng TV đang tải
 
     /** Đăng ký đường dẫn (không có mã); trả lại đường dẫn đầy đủ trên máy này. */
     fun dangKy(duong: String, nguon: () -> NguonPhat?): String { bat(); bang[duong.trimStart('/')] = nguon; return "http://127.0.0.1:$cong/$ma/${duong.trimStart('/')}" }
     fun boDangKy(duong: String) { bang.remove(duong.trimStart('/')) }
-    /** Cùng đường dẫn nhưng TV trong mạng Wi-Fi mở được. */
-    fun choTv(link: String): String = ipWifi()?.let { link.replace("127.0.0.1", it) } ?: link
+    /** MC8 */
+    fun boTheoDau(dau: String) { bang.keys.removeAll { it.startsWith(dau) }; choTvDuong.removeAll { it.startsWith(dau) } }
+
+    /** MC7: đường dẫn cho TV trong Wi-Fi (mở cổng Wi-Fi nếu chưa mở). Không có Wi-Fi → trả lại link trong máy. */
+    fun choTv(link: String): String {
+        val ip = ipWifi() ?: return link
+        val duong = link.substringAfter("/$ma/", "").ifEmpty { return link }
+        if (!batTv(ip)) return link
+        choTvDuong.add(duong)
+        return "http://$ip:$congTv/$maTv/$duong"
+    }
+
+    @Synchronized private fun batTv(ip: String): Boolean {
+        if (svTv?.isClosed == false) return true
+        val s = try { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(InetAddress.getByName(ip), 47802)) } }
+                catch (_: Throwable) { try { ServerSocket(0, 50, InetAddress.getByName(ip)) } catch (e: Throwable) { NhatKy.loi("Mở cổng cho TV", e); return false } }
+        svTv = s; congTv = s.localPort
+        Thread({
+            while (!s.isClosed) {
+                val k = try { s.accept() } catch (_: Throwable) { break }
+                ketNoiTv.add(k)
+                thoTv.execute { try { phucVu(k, choTv = true) } finally { ketNoiTv.remove(k) } }
+            }
+        }, "may-chu-tv").apply { isDaemon = true; start() }
+        NhatKy.tt("Mở cổng cho TV trong Wi-Fi")
+        return true
+    }
+
+    /** MC7: ngắt TV → đóng cổng Wi-Fi, đổi mã. */
+    @Synchronized fun tatTv() {
+        val s = svTv ?: return
+        try { s.close() } catch (_: Throwable) {}
+        ketNoiTv.forEach { try { it.close() } catch (_: Throwable) {} }; ketNoiTv.clear()
+        svTv = null; congTv = 0; choTvDuong.clear(); maTv = maMoi()
+        NhatKy.tt("Đóng cổng cho TV")
+    }
 
     @Synchronized fun bat() {
         if (sv?.isClosed == false) return
-        val s = try { ServerSocket(47801) } catch (_: Throwable) { ServerSocket(0) }   // MC4
+        val lo = InetAddress.getByName("127.0.0.1")                                                // MC6
+        val s = try { ServerSocket(47801, 50, lo) } catch (_: Throwable) { ServerSocket(0, 50, lo) }   // MC4
         sv = s; cong = s.localPort
         Thread({
             while (!s.isClosed) {
@@ -83,19 +134,23 @@ object MayChu {
             .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
     } catch (_: Throwable) { null }
 
-    private fun phucVu(k: Socket) {
+    private fun phucVu(k: Socket, choTv: Boolean = false) {
         k.use { s ->
             try {
                 s.soTimeout = 30_000
                 val vao = s.getInputStream().buffered()
                 val dong1 = docDong(vao) ?: return
                 val dau = HashMap<String, String>()
-                while (true) { val d = docDong(vao) ?: break; if (d.isEmpty()) break; val i = d.indexOf(':'); if (i > 0) dau[d.substring(0, i).trim().lowercase()] = d.substring(i + 1).trim() }
+                var soDong = 0
+                while (soDong++ < 100) { val d = docDong(vao) ?: break; if (d.isEmpty()) break; val i = d.indexOf(':'); if (i > 0) dau[d.substring(0, i).trim().lowercase()] = d.substring(i + 1).trim() }   // MC9
                 val p = dong1.split(' '); if (p.size < 2) return
                 val phuongThuc = p[0]; val duong = java.net.URLDecoder.decode(p[1].substringBefore('?'), "UTF-8").trimStart('/')
                 val ra = s.getOutputStream()
-                if (!duong.startsWith("$ma/")) return traLoi(ra, 404, "Not Found")                          // MC2
-                val n = try { bang[duong.removePrefix("$ma/")]?.invoke() } catch (e: Throwable) { NhatKy.loi("Máy chủ: mở $duong", e); null }
+                val khoa = if (choTv) maTv else ma
+                if (!duong.startsWith("$khoa/")) return traLoi(ra, 404, "Not Found")                        // MC2
+                val con = duong.removePrefix("$khoa/")
+                if (choTv && con !in choTvDuong) return traLoi(ra, 404, "Not Found")                         // MC7
+                val n = try { bang[con]?.invoke() } catch (e: Throwable) { NhatKy.loi("Máy chủ: mở $duong", e); null }
                     ?: return traLoi(ra, 404, "Not Found")
                 gui(ra, n, dau["range"], phuongThuc == "HEAD")
             } catch (_: java.net.SocketException) {                                                    // MC3

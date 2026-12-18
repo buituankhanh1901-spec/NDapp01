@@ -155,6 +155,10 @@ class ThuVienApi {
   static Future<bool> coVanTay() async => await _goi<bool>('riengCoVanTay') ?? false;
   static Future<bool> vanTay() async => await _goi<String>('riengVanTay') == 'ok';
   static Future<void> khoa() => _goi('riengKhoa');
+  /// 1.9.7 T2: còn phải chờ bao lâu (ms) mới được thử PIN tiếp (đếm lưu trong máy).
+  static Future<int> choPin() async => await _goi<int>('riengChoPin') ?? 0;
+  /// 1.9.7 T1: chặn chụp màn hình / ảnh xem trước khi đang mở két.
+  static Future<void> baoMat(bool bat) => _goi('riengBaoMat', {'bat': bat});
   static Future<bool> dangMo() async => await _goi<bool>('riengMo') ?? false;
   static Future<List<MucRieng>> dsRieng() async => [
         for (final m in (await _goi<List>('riengDs') ?? const []))

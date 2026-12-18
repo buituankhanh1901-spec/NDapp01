@@ -1,3 +1,4 @@
+import 'dart:async';
 // 1.9.0: thư viện (TL1–TL6), màn phát với file và TV (P1–P5).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -115,6 +116,79 @@ void main() {
     expect(find.text('phim.mkv'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     expect(goi.any((c) => c.method == 'riengKhoa'), isTrue);
+  });
+
+  Future<void> moKetTrenTrangKhac(WidgetTester t) async {
+    tra['riengCoPin'] = false;
+    tra['riengCoVanTay'] = false;
+    tra['riengDatPin'] = true;
+    tra.putIfAbsent('riengDs', () => const []);
+    t.view.physicalSize = const Size(392, 860) * 3;
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: Builder(builder: (c) => Scaffold(body: Center(child: TextButton(key: const Key('moKet'), onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => const ManRiengTu())), child: const Text('Thư viện')))))));
+    await t.tap(find.byKey(const Key('moKet')));
+    await t.pumpAndSettle();
+    for (final k in '12341234'.split('')) {
+      await t.tap(find.byKey(Key('phim_$k')));
+      await t.pump();
+      await t.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('nutThemRieng')), findsOneWidget);
+    expect(goi.any((c) => c.method == 'riengBaoMat' && (c.arguments as Map)['bat'] == true), isTrue);
+  }
+
+  testWidgets('1.9.7 T1 két đang mở, app ra nền → khoá ngay, mở lại app thấy màn nhập PIN', (t) async {
+    await moKetTrenTrangKhac(t);
+    tra['riengCoPin'] = true;
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(goi.any((c) => c.method == 'riengKhoa'), isTrue); // khoá ngay, không chờ khung hình
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('nutThemRieng')), findsNothing);
+    expect(find.text('Nhập mã PIN'), findsOneWidget);
+  });
+
+  testWidgets('1.9.7 T1 đang mở bảng menu trên két, app ra nền → vẫn khoá, đóng bảng, không làm lệnh trong bảng', (t) async {
+    tra['riengDs'] = [
+      {'id': 'a', 'ten': 'phim.mkv', 'kt': 2200000000, 'ms': 4542000, 'anh': ''}
+    ];
+    await moKetTrenTrangKhac(t);
+    tra['riengCoPin'] = true;
+    await t.longPress(find.byKey(const Key('rieng_a')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('xoaRieng')), findsOneWidget);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(goi.any((c) => c.method == 'riengKhoa'), isTrue);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('xoaRieng')), findsNothing);
+    expect(find.text('Nhập mã PIN'), findsOneWidget);
+    expect(goi.any((c) => c.method == 'riengXoa'), isFalse);
+  });
+
+  testWidgets('1.9.7 T1 đang mở trình chọn file để thêm video → ra nền KHÔNG khoá két', (t) async {
+    await moKetTrenTrangKhac(t);
+    final cho = Completer<Object?>();
+    tra['tepChon'] = (MethodCall _) => cho.future;
+    await t.tap(find.byKey(const Key('nutThemRieng')));
+    await t.pump();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await t.pump();
+    expect(find.byKey(const Key('nutThemRieng')), findsOneWidget);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    cho.complete(null);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('nutThemRieng')), findsOneWidget);
+    expect(goi.any((c) => c.method == 'riengKhoa'), isFalse);
   });
 
   testWidgets('TL4 Riêng tư: sai PIN → chấm đỏ, xoá lại để nhập', (t) async {

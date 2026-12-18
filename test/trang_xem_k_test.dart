@@ -406,4 +406,18 @@ void main() {
     expect(PhienPhat.ban.phuDeBat, true);
     expect(DichBai.ban.dangDich('GJLlxj_dtq8'), false);
   });
+
+  test('1.9.7 lồng tiếng: video nói tiếng Việt (có phụ đề tự động tiếng Việt) thì không lồng; video Anh chỉ có phụ đề Việt người làm thì vẫn lồng', () {
+    final pp = PhienPhat.ban;
+    pp.dich = 'vi';
+    pp.pd = PhuDeVideo(id: 'a', ma: 'vi', tuDong: true, cacRanh: const ['vi (tự động)']);
+    expect(pp.daLaTiengDich, true);
+    pp.pd = PhuDeVideo(id: 'a', ma: 'vi', cacRanh: const ['vi', 'vi (tự động)']);
+    expect(pp.daLaTiengDich, true);
+    pp.pd = PhuDeVideo(id: 'a', ma: 'vi', cacRanh: const ['vi', 'en (tự động)']);
+    expect(pp.daLaTiengDich, false);
+    pp.pd = PhuDeVideo(id: 'a', ma: 'en', tuDong: true, cacRanh: const ['en (tự động)']);
+    expect(pp.daLaTiengDich, false);
+    pp.pd = null;
+  });
 }

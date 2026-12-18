@@ -207,7 +207,11 @@ object PhuDeYoutube {
         val id = layId(link) ?: return KetQua("", null, emptyList(), emptyList(), if (laDanhSachPhat(link)) "laDanhSachPhat" else "khongPhaiLink")
         val t0 = System.currentTimeMillis()
         // B1, R6: tệp đệm đặt theo tiếng người dùng chọn (bên trong ghi tiếng thật đã lấy)
-        if (!boQuaDem) thuMucDem?.let { docDem(tepDem(it, id, goc), id) }?.let { NhatKy.tt("Phụ đề $id: lấy từ bộ nhớ đệm, ${it.doan.size} đoạn"); return it }
+        if (!boQuaDem) thuMucDem?.let { docDem(tepDem(it, id, goc), id) }?.let { k ->
+            NhatKy.tt("Phụ đề $id: lấy từ bộ nhớ đệm, ${k.doan.size} đoạn")
+            // (bản đệm chỉ giữ rãnh đã chọn, không đủ để biết video có phụ đề tự động tiếng gốc hay không → không đánh dấu ở đây)
+            return k
+        }
         val p = Phien()
         try {
             var (ma, html) = goiThuLai(p, TRANG_XEM + id)
@@ -258,21 +262,27 @@ object PhuDeYoutube {
 
     private fun luuTu(p: Phien, thuMuc: File, id: String, ds: List<Ranh>, goc: String) {
         try {
-            val r = ds.firstOrNull { it.tuDong && cungTieng(it.ma, goc) } ?: run { NhatKy.tt("Giờ từng chữ $id: không có phụ đề tự động tiếng $goc"); return }
-            if (canPoToken(r)) { NhatKy.tt("Giờ từng chữ $id: cần PO token, bỏ"); return }
+            val r = ds.firstOrNull { it.tuDong && cungTieng(it.ma, goc) } ?: run { NhatKy.tt("Giờ từng chữ $id: không có phụ đề tự động tiếng $goc"); danhDauKhong(thuMuc, id); return }
+            if (canPoToken(r)) { NhatKy.tt("Giờ từng chữ $id: cần PO token, bỏ"); danhDauKhong(thuMuc, id); return }
             val (ma, js) = goiThuLai(p, r.url.replace(Regex("&fmt=[a-z0-9]+"), "") + "&fmt=json3")
             val tu = if (ma < 400) TuNoi.docJson3(js) else emptyList()
-            if (tu.isEmpty()) { NhatKy.tt("Giờ từng chữ $id: mã $ma, không đọc được"); return }
+            if (tu.isEmpty()) { NhatKy.tt("Giờ từng chữ $id: mã $ma, không đọc được"); if (ma < 400) danhDauKhong(thuMuc, id); return }   // lỗi mạng/429 thì không đánh dấu vĩnh viễn
             tepTu(thuMuc, id).writeText(js)
             NhatKy.tt("Giờ từng chữ $id: ${tu.size} chữ từ rãnh ${r.ma} tự động")
         } catch (e: Throwable) { NhatKy.loi("Giờ từng chữ $id", e) }                       // W2
     }
 
+    // 1.9.7 (hộp đen 18/12: mỗi lần bật lồng tiếng lại lấy phụ đề lần 2, mất 3–10 giây): video KHÔNG có giờ từng chữ
+    // thì ghi dấu "không có" → lần sau biết ngay, không chờ 10 giây rồi lấy lại cả phụ đề.
+    fun tepKhongTu(thuMuc: File, id: String) = File(thuMuc, "tu_${id.replace(Regex("[^A-Za-z0-9_-]"), "")}.khong")
+    private fun danhDauKhong(thuMuc: File, id: String) { try { tepKhongTu(thuMuc, id).writeText("") } catch (_: Throwable) {} }
+
     /** Giờ từng chữ của video (đọc tệp đệm; chưa có thì lấy lại phụ đề một lần, bỏ qua đệm). Chạy ở luồng phụ. */
     fun layTu(id: String, goc: String, thuMuc: File): List<TuNoi.Tu> {
-        val f = tepTu(thuMuc, id)
+        val f = tepTu(thuMuc, id); val khong = tepKhongTu(thuMuc, id)
         var cho = 0
-        while (!f.exists() && cho++ < 40) Thread.sleep(250)            // 1.6.7.2: lần lấy phụ đề lúc mở video thường đang ghi tệp này
+        while (!f.exists() && !khong.exists() && cho++ < 40) Thread.sleep(250)   // 1.6.7.2: lần lấy phụ đề lúc mở video thường đang ghi tệp này
+        if (khong.exists() && !f.exists()) return emptyList()                     // 1.9.7
         if (!f.exists()) lay(id, goc, thuMuc, boQuaDem = true)
         return if (f.exists()) TuNoi.docJson3(f.readText()) else emptyList()
     }

@@ -84,6 +84,10 @@ object AiDich {
 
     /** Gọi và lấy cả phần đầu trả về (để đọc hạn mức x-ratelimit-*, retry-after). */
     private fun goiDayDu(url: String, dau: Map<String, String>, than: String?): Triple<Int, String, Map<String, String>> {
+        if (HttpLan.dungDuongNay(url)) {                                                                // 1.9.7 C1: AI chạy trên máy trong nhà (http)
+            val r = HttpLan.goi(url, if (than != null) "POST" else "GET", dau, than?.toByteArray(), CHO_MS)
+            return Triple(r.ma, r.than, r.dau)
+        }
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = CHO_MS; c.readTimeout = CHO_MS
         dau.forEach { (k, v) -> c.setRequestProperty(k, v) }

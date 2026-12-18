@@ -107,17 +107,26 @@ object KetRieng {
         khoa(ctx); mo = true
         return true
     }
+    /** 1.9.7 (báo cáo quét T2): sai 5 lần → khoá 30 giây, đếm lưu trong máy (thoát màn / tắt app không xoá được). */
+    fun choPin(ctx: Context): Long = (cd(ctx).getLong("khoaDen", 0) - System.currentTimeMillis()).coerceAtLeast(0)
+
     fun thuPin(ctx: Context, pin: String): Boolean {
+        if (choPin(ctx) > 0) { NhatKy.tt("Riêng tư: đang tạm khoá vì sai mã nhiều lần"); return false }
         val s = cd(ctx).getString("pin", null) ?: return false
         val (a, b) = s.split(':').let { it[0] to it[1] }
         val ok = MaRieng.dungPin(pin, Base64.decode(a, Base64.NO_WRAP), Base64.decode(b, Base64.NO_WRAP))
-        if (ok) { khoa(ctx); mo = true }
+        if (ok) { khoa(ctx); mo = true; cd(ctx).edit().putInt("sai", 0).apply() }
+        else {
+            val sai = cd(ctx).getInt("sai", 0) + 1
+            if (sai >= 5) cd(ctx).edit().putInt("sai", 0).putLong("khoaDen", System.currentTimeMillis() + 30_000).apply()
+            else cd(ctx).edit().putInt("sai", sai).apply()
+        }
         NhatKy.tt(if (ok) "Riêng tư: mở bằng mã PIN" else "Riêng tư: sai mã PIN")
         return ok
     }
     /** Gọi sau khi vân tay đúng (MainActivity). */
     fun moBangVanTay(ctx: Context) { khoa(ctx); mo = true; NhatKy.tt("Riêng tư: mở bằng vân tay") }
-    fun khoaLai() { mo = false; NhatKy.tt("Riêng tư: khoá lại") }
+    fun khoaLai() { mo = false; khoaNho = null; MayChu.boTheoDau("r/"); NhatKy.tt("Riêng tư: khoá lại") }   // 1.9.7 MC8
 
     // ---------- danh sách ----------
     private fun fMuc(ctx: Context) = File(tm(ctx), "muc.bin")

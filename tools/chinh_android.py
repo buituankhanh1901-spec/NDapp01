@@ -44,6 +44,7 @@ dependencies {
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("androidx.webkit:webkit:1.18.0")   // 1.7.6: đăng nhập Google (bỏ dấu WebView)
     implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")   // 1.9.0: máy tính, ổ mạng (SMB 2/3, LGPL-2.1)
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85")   // 1.9.7: nâng thư viện mã hoá của jcifs (1.76 có lỗ hổng ASN.1 CVE-2026-13506)
     implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")   // 1.9.1: giải Dolby (AC3/E-AC3/TrueHD), DTS bằng FFmpeg (GPL-3.0)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     testImplementation("junit:junit:4.13.2")
@@ -177,6 +178,8 @@ def gradle():
         s = s.replace('    implementation("androidx.media3:media3-session:1.11.1")\n', '    implementation("androidx.media3:media3-session:1.11.1")\n    implementation("androidx.webkit:webkit:1.18.0")\n', 1)
     if 'jcifs-ng' in s and 'nextlib-media3ext' not in s:   # 1.9.1: FFmpeg
         s = s.replace('    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")\n', '    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")\n    implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")\n', 1)
+    if 'jcifs-ng' in s and 'bcprov-jdk18on' not in s:   # 1.9.7: nâng bcprov
+        s = s.replace('    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")\n', '    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")\n    implementation("org.bouncycastle:bcprov-jdk18on:1.85")\n', 1)
     if 'NewPipeExtractor' in s and 'jcifs-ng' not in s:   # 1.9.0: ổ mạng
         s = s.replace('    implementation("androidx.webkit:webkit:1.18.0")\n', '    implementation("androidx.webkit:webkit:1.18.0")\n    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")\n', 1)
     if 'NewPipeExtractor' not in s:                      # bản build cũ có danh sách thư viện cũ → thay bằng danh sách mới

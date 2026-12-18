@@ -550,7 +550,7 @@ class _ManHinhTimState extends State<ManHinhTim> {
                           Padding(
                             padding: const EdgeInsets.all(24),
                             child: Column(children: [
-                              const Text(Chu.khongTai, textAlign: TextAlign.center, style: TextStyle(color: MauYt.chuPhu)),
+                              Text(_loi == 'chanTuoi' ? Chu.chanTuoi : Chu.khongTai, textAlign: TextAlign.center, style: const TextStyle(color: MauYt.chuPhu)), // 1.9.7
                               const SizedBox(height: 8),
                               OutlinedButton(onPressed: _tim, child: const Text(Chu.thuLai)),
                             ]),

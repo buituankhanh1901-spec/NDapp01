@@ -614,7 +614,7 @@ class ManRiengTu extends StatefulWidget {
   State<ManRiengTu> createState() => _ManRiengTuState();
 }
 
-class _ManRiengTuState extends State<ManRiengTu> {
+class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
   bool _mo = false;
   bool? _coPin;
   bool _vanTay = false;
@@ -624,26 +624,49 @@ class _ManRiengTuState extends State<ManRiengTu> {
   final _luot = LuotPin();
   List<MucRieng> _ds = const [];
   bool _dangChep = false;
+  bool _dangChonTep = false;
+  bool _dangMenu = false;
   double _tienDo = 0;
   Timer? _hoi;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ThuVienApi.baoMat(true); // 1.9.7 T1: không hiện trong "ứng dụng gần đây", không chụp được
     _batDau();
+  }
+
+  /// 1.9.7 T1 (báo cáo quét): app ra nền khi két đang mở → khoá NGAY (lõi) và quay về màn nhập PIN.
+  /// Không đóng màn bằng pop: lúc app ở nền không có khung hình nên hoạt cảnh đóng màn (và việc khoá trong dispose)
+  /// sẽ chờ tới khi mở lại app. Bỏ qua khi đang chép video vào, đang mở trình chọn file của máy, hoặc màn két
+  /// không ở trên cùng (đang xem video Riêng tư ở trình phát thì để phát tiếp).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    final r = ModalRoute.of(context);
+    if ((s == AppLifecycleState.paused || s == AppLifecycleState.hidden) && _mo && !_dangChep && !_dangChonTep && ((r?.isCurrent ?? false) || _dangMenu)) {
+      HopDen.ghi('TT', 'Riêng tư: app ra nền → khoá lại');
+      if (_dangMenu && r != null) Navigator.of(context).popUntil((x) => x == r); // đóng bảng menu đang mở trên két
+      ThuVienApi.khoa();
+      setState(() => (_mo = false, _pin = '', _sai = false));
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _hoi?.cancel();
     ThuVienApi.khoa(); // TL5
+    ThuVienApi.baoMat(false);
     super.dispose();
   }
 
   Future<void> _batDau() async {
     final co = await ThuVienApi.coPin();
     final vt = await ThuVienApi.coVanTay();
+    final cho = co ? await ThuVienApi.choPin() : 0; // 1.9.7 T2: đang tạm khoá từ lần trước
     if (!mounted) return;
+    if (cho > 0) _luot.khoaDen = DateTime.now().add(Duration(milliseconds: cho));
     setState(() => (_coPin = co, _vanTay = vt && co));
     if (co && vt) _thuVanTay();
   }
@@ -688,6 +711,9 @@ class _ManRiengTuState extends State<ManRiengTu> {
         return;
       }
       _luot.baoSai();
+      final cho = await ThuVienApi.choPin(); // 1.9.7 T2: lõi đếm và khoá thật, giao diện theo lõi
+      if (cho > 0) _luot.khoaDen = DateTime.now().add(Duration(milliseconds: cho));
+      if (!mounted) return;
       setState(() => _sai = true);
     }
     await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -711,7 +737,14 @@ class _ManRiengTuState extends State<ManRiengTu> {
   }
 
   Future<void> _themTuMay() async {
-    for (final r in await ThuVienApi.chonTep()) {
+    _dangChonTep = true; // 1.9.7: trình chọn file của máy làm app "ra nền" → không được khoá két lúc này
+    final List<({String id, String ten, String nhan})> ds;
+    try {
+      ds = await ThuVienApi.chonTep();
+    } finally {
+      _dangChonTep = false;
+    }
+    for (final r in ds) {
       final uri = ThuVienApi.uriCua[r.id];
       if (uri == null || !mounted) continue;
       await _chepVao(uri, r.ten);
@@ -719,6 +752,7 @@ class _ManRiengTuState extends State<ManRiengTu> {
   }
 
   Future<void> _menu(MucRieng m) async {
+    _dangMenu = true; // 1.9.7: bảng menu che màn két vẫn phải khoá khi app ra nền
     final c = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: MauK.the,
@@ -729,6 +763,8 @@ class _ManRiengTuState extends State<ManRiengTu> {
         ]),
       ),
     );
+    _dangMenu = false;
+    if (!_mo) return; // két đã khoá trong lúc bảng đang mở (app ra nền) → không làm gì
     if (c == 'ra') await ThuVienApi.duaRa(m.id);
     if (c == 'xoa') await ThuVienApi.xoaRieng(m.id);
     if (c != null) _napDs();

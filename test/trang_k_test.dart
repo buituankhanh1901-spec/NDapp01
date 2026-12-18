@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dich_song_ngu/chu.dart';
 import 'package:dich_song_ngu/tim_kenh.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dich_song_ngu/dong_co.dart';
@@ -51,6 +52,7 @@ void main() {
         case 'ytTim':
           return {'muc': ketQuaTim, 'tiep': null};
         case 'ytTimLoc':
+          if ((c.arguments as Map)['q'] == 'bị hỏi tuổi') return {'muc': [], 'kenh': [], 'ds': [], 'tiep': null, 'loi': 'chanTuoi'};
           return {'muc': ketQuaTim, 'kenh': [{'url': 'https://www.youtube.com/channel/UCkenhmeo000000000000000', 'ten': 'Kênh mèo', 'sub': 1200, 'so': 30}], 'ds': [], 'tiep': null};
         case 'dsBanDich':
           return <Object?>[];
@@ -111,6 +113,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('trangChuLoi')), findsNothing);
     expect(find.byKey(const Key('heroK')), findsOneWidget);
+  });
+
+  testWidgets('1.9.7 YouTube đòi xác nhận tuổi → báo đúng lý do + Thử lại, không báo "Không thấy video"', (t) async {
+    await t.pumpWidget(const MaterialApp(home: ManHinhTim(goc: 'en', dich: 'vi', tuKhoa: 'bị hỏi tuổi')));
+    await t.pumpAndSettle();
+    expect(find.text(Chu.chanTuoi), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+    expect(find.text(Chu.khongThay), findsNothing);
   });
 
   testWidgets('C4 bấm chủ đề → mở trang tìm theo chủ đề', (t) async {

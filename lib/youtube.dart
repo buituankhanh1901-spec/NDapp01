@@ -100,7 +100,7 @@ class NguonYt {
       }
     }
     var r = await _timLocMot(q, loc, trang);
-    if (trang == null && r.loi.isNotEmpty && !loc.trong) {
+    if (trang == null && r.loi.isNotEmpty && r.loi != 'chanTuoi' && !loc.trong) { // 1.9.7: bị đòi xác nhận tuổi không phải lỗi bộ lọc
       HopDen.ghi('YT', 'Bộ lọc bị lỗi (${r.loi}) → tìm lại không lọc');
       r = await _timLocMot(q, LocTimK(), null);
       vuaBoLoc = r.loi.isEmpty;

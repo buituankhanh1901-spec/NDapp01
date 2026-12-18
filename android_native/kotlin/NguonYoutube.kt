@@ -168,30 +168,73 @@ object NguonYoutube {
             val r = SearchInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, p)
             return Trang(doi(r.items), giuTrang(k, r.nextPage))
         }
-        val qh = yt.searchQHFactory.fromQuery(q, listOf("videos"), "")
-        val r = SearchInfo.getInfo(yt, qh)
+        val (qh, r, _) = timDau(q, listOf("videos"), null)
         return Trang(doi(r.relatedItems), giuTrang(qh, r.nextPage))
+    }
+
+    // 1.9.7 TÌM BỊ CHẶN TUỔI (hộp đen 18/12: "lĩnh nam chích quái" 0 kết quả, YouTube trên điện thoại vẫn ra):
+    //  khi chưa đăng nhập, YouTube trả NGẪU NHIÊN trang "Confirm your age / These results may be inappropriate"
+    //  thay cho kết quả (đo 18/12: ~60% lượt với từ khoá này, mọi client WEB/MWEB/ANDROID như nhau) → NewPipe báo
+    //  NothingFoundException, 0 video. Mỗi lượt độc lập nên thử lại là cách chắc nhất.
+    //  TB1 đã đăng nhập Google (mà chưa bật "Luôn dùng") → lượt 2 dùng tài khoản (YouTube không hỏi tuổi người đã đăng nhập)
+    //  TB2 tối đa 6 lượt, xen kẽ có dấu / không dấu (hai lượt bị chặn độc lập)   TB3 vẫn bị → loi "chanTuoi" để giao diện báo đúng
+    fun biChanTuoi(r: SearchInfo) = r.relatedItems.isEmpty() && r.errors.any { it.javaClass.simpleName == "NothingFoundException" }
+
+    fun boDauTim(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "").replace('đ', 'd').replace('Đ', 'D')
+
+    @Volatile var choThuLai = 250L   // bài kiểm tra đặt 0
+    private val khoaTaiKhoan = Any()
+
+    private fun timDau(q: String, loai: List<String>, sp: String?): Triple<org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, SearchInfo, Boolean> {
+        fun mot(qq: String, taiKhoan: Boolean = false): Pair<org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, SearchInfo> {
+            val qh = yt.searchQHFactory.fromQuery(qq, loai, "")
+            if (!taiKhoan) { LocTim.dat(sp); try { return qh to SearchInfo.getInfo(yt, qh) } finally { LocTim.dat(null) } }
+            // cờ "thu" dùng chung toàn app → mỗi lúc chỉ một lượt tìm bằng tài khoản, trả lại đúng giá trị cũ (soát chéo DeepSeek 18/12)
+            synchronized(khoaTaiKhoan) {
+                val cu = TaiKhoanYt.thu
+                TaiKhoanYt.thu = true
+                LocTim.dat(sp)
+                try { return qh to SearchInfo.getInfo(yt, qh) } finally { LocTim.dat(null); TaiKhoanYt.thu = cu }
+            }
+        }
+        var kq = mot(q)
+        if (!biChanTuoi(kq.second)) return Triple(kq.first, kq.second, false)
+        val kd = boDauTim(q)
+        val luot = buildList {
+            if (TaiKhoanYt.coDangNhap() && !TaiKhoanYt.luon) add(q to true)                               // TB1
+            repeat(3) { add((if (kd != q) kd else q) to false); add(q to false) }                          // TB2
+        }.take(5)
+        for ((i, l) in luot.withIndex()) {
+            if (choThuLai > 0) Thread.sleep(choThuLai * (i + 1))   // giãn dần: lượt bị chặn hay đi thành chùm
+            val k = mot(l.first, l.second)
+            if (!biChanTuoi(k.second)) {
+                NhatKy.tt("Tìm: YouTube đòi xác nhận tuổi → lượt ${i + 2}${if (l.second) " (tài khoản Google)" else if (l.first != q) " (không dấu)" else ""} ra kết quả")
+                return Triple(k.first, k.second, false)
+            }
+            kq = k
+        }
+        NhatKy.tt("Tìm: YouTube đòi xác nhận tuổi cả ${luot.size + 1} lượt")
+        return Triple(kq.first, kq.second, true)                                                       // TB3
     }
 
     /** 1.7.3.8 (1–5): tìm có bộ lọc của chính YouTube (mã sp). Trả cả video, kênh, danh sách phát. */
     fun timLoc(q: String, loc: Map<String, Any?>?, maTrang: String? = null): Map<String, Any?> {
         bat()
+        var chan = false
         val (items, tiep) = if (maTrang != null) {
             val (k, p) = trangSau[maTrang] ?: return mapOf("muc" to emptyList<Any>(), "kenh" to emptyList<Any>(), "ds" to emptyList<Any>(), "tiep" to null)
             val r = SearchInfo.getMoreItems(yt, k as org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler, p)
             r.items to giuTrang(k, r.nextPage)
         } else {
-            val sp = LocTim.ma(loc)
-            val qh = yt.searchQHFactory.fromQuery(q, listOf("all"), "")
-            LocTim.dat(sp)
-            try {
-                val r = SearchInfo.getInfo(yt, qh)
-                r.relatedItems to giuTrang(qh, r.nextPage)
-            } finally { LocTim.dat(null) }
+            val (qh, r, c) = timDau(q, listOf("all"), LocTim.ma(loc))   // 1.9.7: chống trang đòi xác nhận tuổi
+            chan = c
+            r.relatedItems to giuTrang(qh, r.nextPage)
         }
         val kenh = items.filterIsInstance<org.schabi.newpipe.extractor.channel.ChannelInfoItem>().map {
             mapOf("url" to it.url, "ten" to it.name, "anh" to anhNho(it.thumbnails), "sub" to it.subscriberCount, "so" to it.streamCount)
         }
+        if (chan) return mapOf("muc" to emptyList<Any>(), "kenh" to emptyList<Any>(), "ds" to emptyList<Any>(), "tiep" to null, "loi" to "chanTuoi")
         return mapOf("muc" to doiCoTruc(items).distinctBy { it["id"] }, "kenh" to kenh, "ds" to doiDs(items), "tiep" to tiep)
     }
 

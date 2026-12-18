@@ -202,12 +202,13 @@ object TruyenTv {
                     if (!daCo.add(loc)) continue
                     Thread {
                         try {
-                            val c = URL(loc).openConnection() as HttpURLConnection; c.connectTimeout = 3000; c.readTimeout = 3000
-                            val xml = c.inputStream.bufferedReader().use { it.readText() }
+                            // 1.9.7 C1: TV trong mạng nhà chỉ có http → gửi qua Socket (cấu hình mạng chặn http của hệ thống)
+                            val xml = if (HttpLan.dungDuongNay(loc)) HttpLan.goi(loc, choMs = 3000).let { if (it.ma in 200..299) it.than else throw IllegalStateException("mô tả TV: ${it.ma}") }
+                                      else (URL(loc).openConnection() as HttpURLConnection).let { c -> c.connectTimeout = 3000; c.readTimeout = 3000; c.inputStream.bufferedReader().use { it.readText() } }
                             val mt = TvThuan.docMoTa(xml, loc) ?: return@Thread
                             val u = URL(loc)
                             ds["dlna:${u.host}"] = Tv("dlna:${u.host}", mt.ten, "dlna", u.host, u.port, mt.dieuKhien)
-                        } catch (_: Throwable) {}
+                        } catch (e: Throwable) { NhatKy.tt("Tìm TV DLNA: bỏ qua một máy (${e.javaClass.simpleName})") }   // 1.9.7: không nuốt im nữa
                     }.start()
                 }
             }
@@ -293,7 +294,7 @@ object TruyenTv {
 
     fun phat(ma: String, ten: String, link: String, mime: String, vtt: String?, srt: String?, ms: Long, taoLink: ((Long) -> String)? = null): String {
         val tv = ds[ma] ?: return "khongThay"
-        ngat()
+        dungPhien()   // 1.9.7: không đóng cổng TV ở đây — link vừa chuẩn bị đang dùng cổng đó
         taoLinkDlna = taoLink; lechDlna = if (taoLink != null) ms else 0; tenDlna = ten; srtDlna = srt
         tt = mapOf("dang" to true, "ma" to ma, "ten" to tv.ten, "loai" to tv.loai, "noi" to true)
         return try {
@@ -338,7 +339,10 @@ object TruyenTv {
         }.start()
     }
 
-    fun ngat() {
+    /** Người dùng ngắt TV: dừng phiên + đóng cổng Wi-Fi của máy chủ (MC7). */
+    fun ngat() { dungPhien(); MayChu.tatTv() }
+
+    private fun dungPhien() {
         cast?.dong(); cast = null
         dlna?.let { tv -> Thread { try { dlnaLenh(tv, "Stop", emptyList()) } catch (_: Throwable) {} }.start() }
         dlna = null; nhipDlna?.interrupt(); nhipDlna = null; taoLinkDlna = null; msTv = -1
@@ -370,6 +374,12 @@ object TruyenTv {
     }
 
     private fun dlnaLenh(tv: Tv, lenh: String, ts: List<Pair<String, String>>): String {
+        if (HttpLan.dungDuongNay(tv.dieuKhien)) {                                                       // 1.9.7 C1
+            val r = HttpLan.goi(tv.dieuKhien, "POST", mapOf("Content-Type" to "text/xml; charset=\"utf-8\"",
+                "SOAPACTION" to "\"urn:schemas-upnp-org:service:AVTransport:1#$lenh\""), TvThuan.soap(lenh, ts).toByteArray(), 6000)
+            if (r.ma !in 200..299 && lenh != "Stop") throw IllegalStateException("DLNA $lenh: ${r.ma}")
+            return r.than
+        }
         val c = URL(tv.dieuKhien).openConnection() as HttpURLConnection
         c.connectTimeout = 4000; c.readTimeout = 6000; c.requestMethod = "POST"; c.doOutput = true
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")

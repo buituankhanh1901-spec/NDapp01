@@ -194,7 +194,7 @@ object TrinhPhatGoc {
                         if (batDauMs > 0) p.seekTo(batDauMs)
                         p.playWhenReady = true
                         doNet = ph.doNet; caoDangPhat = ph.cao; live = ph.hls != null; phatCuoi = ph
-                        NhatKy.tt("Phát $vid sau ${System.currentTimeMillis() - t0}ms: ${ph.moTa()}")
+                        NhatKy.tt("Phát $vid sau ${System.currentTimeMillis() - t0}ms: ${ph.moTa()}, ${ph.hinh?.url?.let { u -> "nguồn " + (Regex("[?&]c=([A-Za-z_]+)").find(u)?.groupValues?.get(1) ?: "?") + (if ("pot=" in u) " có" else " không") + " poToken" } ?: ""}")   // 1.9.7 A9: chẩn đoán 403 sau ~1 phút
                         xong(mapOf("ok" to true, "ten" to ph.ten, "kenh" to ph.kenh, "giay" to ph.giay, "doNet" to ph.doNet, "cao" to ph.cao, "live" to live, "hls" to (ph.hls ?: "")))
                     } catch (e: Throwable) { loi = e.javaClass.simpleName + " " + (e.message ?: ""); NhatKy.loi("Dựng nguồn phát $vid", e); xong(mapOf("ok" to false, "loi" to loi)) }
                 }, { e ->

@@ -60,6 +60,12 @@ class CauThuVien(private val a: Activity) {
             "riengCoVanTay" -> r.success(coVanTay())
             "riengVanTay" -> vanTay(r)
             "riengKhoa" -> { KetRieng.khoaLai(); r.success(null) }
+            "riengChoPin" -> r.success(KetRieng.choPin(a))
+            "riengBaoMat" -> {   // 1.9.7 T1: màn két không hiện trong "ứng dụng gần đây", không chụp màn hình được
+                val bat = c.argument<Boolean>("bat") == true
+                a.runOnUiThread { if (bat) a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+                r.success(null)
+            }
             "riengMo" -> r.success(KetRieng.mo)
             "riengDs" -> nen(r) { KetRieng.dsMap(a).map { m -> m + ("anh" to MayChu.dangKy("r/a/${m["id"]}") { KetRieng.nguonAnh(a, m["id"] as String) }) } }
             "riengThem" -> {

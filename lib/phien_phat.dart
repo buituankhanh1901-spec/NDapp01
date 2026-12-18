@@ -34,7 +34,27 @@ class PhienPhat extends ChangeNotifier {
 
   KhungPhat? khung;
   VideoYt? video;
-  PhuDeVideo? pd;
+  PhuDeVideo? _pdHien;
+  PhuDeVideo? get pd => _pdHien;
+  /// 1.9.7 (hộp đen 18/12: video tiếng Việt, lồng tiếng chạy rỗng 25 phút): phụ đề đã là tiếng đích thì không lồng tiếng.
+  set pd(PhuDeVideo? v) {
+    _pdHien = v;
+    if (v != null && longTieng && daLaTiengDich) {
+      HopDen.ghi('TT', 'Lồng tiếng: video đã là tiếng ${v.ma}, không cần lồng tiếng');
+      _hoiLt?.cancel();
+      ltTT = const {};
+      DongCoKenh.goi('ltTat');
+    }
+  }
+  /// Tiếng nói trong video = tiếng đích: phụ đề đang dùng là tiếng đích VÀ YouTube có phụ đề TỰ ĐỘNG (nhận giọng) tiếng đích.
+  /// (Video tiếng Anh chỉ có phụ đề Việt do người làm thì vẫn lồng tiếng như thường.)
+  String _daBaoTiengDich = '';
+  bool get daLaTiengDich {
+    final p = _pdHien;
+    if (p == null) return false;
+    String goc(String s) => s.split(RegExp('[-_ ]')).first.toLowerCase();
+    return goc(p.ma) == dich && (p.tuDong || p.cacRanh.any((r) => r.contains('tự động') && goc(r) == dich));
+  }
   String goc = 'en', dich = 'vi';
   int ms = 0;
   int _soManMo = 0; // số màn phát đang mở (mở video khác từ màn phát: màn mới mở trước khi màn cũ đóng)
@@ -292,6 +312,13 @@ class PhienPhat extends ChangeNotifier {
 
   void _batLt() {
     if (video == null) return;
+    if (_pdHien != null && _pdHien!.id == id && daLaTiengDich) { // 1.9.7: báo 1 lần mỗi video, khỏi tưởng nút hỏng
+      if (_daBaoTiengDich != id) {
+        _daBaoTiengDich = id;
+        _suKien.add((chu: 'Video đã nói đúng ngôn ngữ bạn chọn, không cần lồng tiếng', nutChu: null, nut: null));
+      }
+      return;
+    }
     final t = them;
     if (t != null && !t.laGoc) {
       _suKien.add((chu: 'Lồng tiếng cần trình phát không quảng cáo; video này đang dùng trình phát chính thức', nutChu: null, nut: null));
