@@ -169,21 +169,23 @@ class ThanhPhatNho extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Stack(fit: StackFit.expand, children: [
             Center(child: kh.khung() as Widget),
+            // 1.9.11: nút lùi vào trong 6, cách nhau 6 — trước dính sát mép nên bị góc bo cắt mất một phần
             Positioned(
-              top: 0,
-              right: 0,
+              top: 6,
+              right: 6,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 _nutNho('noiVeThanh', Icons.view_agenda_outlined, Chu.veThanh, () {
                   HopDen.thaoTac('Khung nổi → thanh');
                   noi.value = false;
                 }),
+                const SizedBox(width: 6),
                 _nutNho('noiTat', Icons.close, Chu.tatVideo, _tat),
               ]),
             ),
             if (t != null)
               Positioned(
-                left: 2,
-                bottom: 2,
+                left: 6,
+                bottom: 6,
                 child: _nutNho('noiChay', dangChay ? Icons.pause_rounded : Icons.play_arrow_rounded, dangChay ? Chu.tamDung : Chu.tiepTuc, () {
                   t.chay(!dangChay);
                   p.baoDoi();
@@ -205,8 +207,8 @@ class ThanhPhatNho extends StatelessWidget {
   }
 
   Widget _nutNho(String khoa, IconData ic, String nhan, VoidCallback bam) => SizedBox(
-        width: 36,
-        height: 36,
+        width: 32,
+        height: 32,
         child: IconButton(
           key: Key(khoa),
           padding: EdgeInsets.zero,

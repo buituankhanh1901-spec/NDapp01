@@ -363,11 +363,7 @@ class _ManHinhChinhState extends State<ManHinhChinh> with WidgetsBindingObserver
                 padding: const EdgeInsets.symmetric(horizontal: KichThuoc.le, vertical: 4),
                 child: _chon<String>(Chu.cheDoTieng, _cheDoTieng, kCheDoTieng, (v) => setState(() => _cheDoTieng = v)),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(KichThuoc.le, 4, KichThuoc.le, 0),
-                child: Text(_cheDoTieng == 'long' ? Chu.longTiengGhiChu : (_cheDoTieng == 'dung' ? Chu.dungGhiChu : ''),
-                    style: Theme.of(context).textTheme.bodySmall),
-              ),
+              // 1.9.11: bỏ chữ nhỏ giải thích (nút, thanh kéo, biểu tượng đã đủ hiểu)
               ListTile(
                 key: const Key('theGiong'),
                 leading: const Icon(Icons.library_music_outlined),

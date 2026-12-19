@@ -227,7 +227,7 @@ class _ManHinhVideoState extends State<ManHinhVideo> {
                     const SizedBox(height: 8),
                     const Divider(height: 1),
                   ] else
-                    Text('${Chu.theVideoMoTa}.\n${Chu.ghiChuVideo}', style: t.bodySmall),
+                    Text(Chu.theVideoMoTa, style: t.bodySmall), // 1.9.11: bỏ chữ nhỏ giải thích (nút, thanh kéo, biểu tượng đã đủ hiểu)
                 ]),
               ),
             ),

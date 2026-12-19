@@ -156,7 +156,7 @@ class Chu {
   static const cau = 'câu';
   static const dungDich = 'Dừng';
   static const daDichXong = 'Đã dịch xong';
-  static const chanTuoi = 'YouTube đang hỏi xác nhận tuổi với từ khoá này. Bấm Thử lại, hoặc đăng nhập Google ở thẻ Của tôi.';
+  static const chanTuoi = 'Máy chủ video đang hỏi xác nhận tuổi với từ khoá này. Bấm Thử lại, hoặc đăng nhập Google ở thẻ Của tôi.';
   static const tvCanWifi = 'Nối điện thoại vào cùng Wi-Fi với TV';
   static const daSanNgonNgu = 'Video đã sẵn ngôn ngữ bạn chọn, không cần dịch';
   static const khongCoKhoaAi = 'Chưa có khoá AI nên sẽ dịch bằng Google Dịch (kém tự nhiên hơn). Thêm khoá Gemini hoặc Groq miễn phí ở "Cổng nối AI" để dịch hay hơn.';
@@ -573,7 +573,7 @@ class Chu {
   static const kDaTaiRoi = 'Video này đã tải rồi. Mở ở thẻ Của tôi.';
   static const kDangTaiRoi = 'Video này đang tải.';
   static const kTaiLoi = 'Không tải được';
-  static const kThem = '...thêm';
+  static const kThem = '…thêm';
   static const kThuGon = 'Thu gọn';
   static const kXemBanGoc = 'Xem bản gốc';
   static const kXemBanDich = 'Xem bản dịch';
@@ -666,6 +666,12 @@ class Chu {
   static const nhapLaiMaPin = 'Nhập lại mã PIN';
   static const nhapMaPin = 'Nhập mã PIN';
   static const thuLaiSau30 = 'Thử lại sau 30 giây';
+  static const thuLaiSau = 'Thử lại sau';
+  static const maChuaDung = 'Mã chưa đúng';
+  static const con = 'còn';
+  static const lan = 'lần';
+  static const haiMaChuaKhop = 'Hai mã chưa khớp';
+  static const chuaNhanVanTay = 'Chưa nhận vân tay';
   static const vanTay = 'Vân tay';
   static const khoaLai = 'Khoá lại';
   static const themVideo = 'Thêm video';

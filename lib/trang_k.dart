@@ -8,6 +8,7 @@
 //  C6 Kênh: dải kênh + video mới của kênh theo dõi
 //  C7 Của tôi: Lịch sử (tạm dừng ghi), Xem sau, Đã tải, Sổ từ, Đã dịch, Hộp đen, Lọc đề xuất
 //  C9 Đề xuất sạch (mặc định tắt): ẩn Shorts + tiêu đề giật tít
+import 'man_cho.dart' show kPhienBan;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'bao_nhe.dart';
@@ -1469,7 +1470,13 @@ class _TrangToiState extends State<_TrangToi> {
           return RefreshIndicator(
             onRefresh: _tai,
             child: ListView(key: const Key('dsCuaToi'), padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: chuaCuoi()), children: [
-              const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: Text(Chu.kCuaToi, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              // 1.9.11: số phiên bản cạnh tiêu đề — màu mờ, không kéo mắt
+              const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    Expanded(child: Text(Chu.kCuaToi, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+                    Text(kPhienBan, key: Key('phienBanCuaToi'), style: TextStyle(fontSize: 14, color: MauK.phu)),
+                  ])),
               const TheTaiKhoan(), // 1.7.6
               OThuVien(dich: widget.dich), // 1.9.0
               HangK(
@@ -1516,7 +1523,7 @@ class _TrangToiState extends State<_TrangToi> {
                             context: context,
                             builder: (c) => AlertDialog(content: const Text(Chu.kHoiXoaTep), actions: [
                                   TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(Chu.huy)),
-                                  TextButton(onPressed: () => Navigator.pop(c, true), child: const Text(Chu.xoa)),
+                                  TextButton(style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error), onPressed: () => Navigator.pop(c, true), child: const Text(Chu.xoa)),
                                 ]));
                         if (ok == true) {
                           // 1.9.9 X28: đang phát đúng file này (mở từ File đã tải) → tắt trước khi xoá, không để trình phát đọc file đã mất
@@ -1849,7 +1856,7 @@ class _TrangLichSuKState extends State<TrangLichSuK> {
         content: const Text(Chu.hoiXoaHetXem),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(Chu.huy)),
-          TextButton(key: const Key('dongYXoaXem'), onPressed: () => Navigator.pop(c, true), child: const Text(Chu.kXoaToanBo)),
+          TextButton(key: const Key('dongYXoaXem'), style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error), onPressed: () => Navigator.pop(c, true), child: const Text(Chu.kXoaToanBo)),
         ],
       ),
     );

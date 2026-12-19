@@ -167,10 +167,7 @@ class _ManHinhThuTuState extends State<ManHinhThuTu> {
             body: SafeArea(
               top: false,
               child: ListView(key: const Key('dsThuTu'), padding: const EdgeInsets.fromLTRB(12, 0, 4, 16), children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(8, 0, 8, 8),
-                  child: Text(Chu.ltThuTuGiaiThich, style: TextStyle(color: MauRap.chuPhu, fontSize: 13, height: 1.4)),
-                ),
+                // 1.9.11: bỏ chữ nhỏ giải thích (nút, thanh kéo, biểu tượng đã đủ hiểu)
                 for (var i = 0; i < v.length; i++)
                   Opacity(
                     key: Key('vong_${v[i]}'),
@@ -208,12 +205,6 @@ class _ManHinhThuTuState extends State<ManHinhThuTu> {
                     icon: const Icon(Icons.add, color: MauRap.xanh),
                     label: const Text(Chu.ltThemGiong),
                   ),
-                ),
-                Container(
-                  margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: MauRap.the, borderRadius: BorderRadius.circular(12)),
-                  child: const Text(Chu.ltLuonGiuMay, style: TextStyle(color: MauRap.chuPhu, fontSize: 12.5, height: 1.4)),
                 ),
               ]),
             ),

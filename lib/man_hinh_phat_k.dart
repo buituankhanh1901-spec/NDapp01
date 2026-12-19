@@ -67,7 +67,7 @@ extension _TrangXemK on _ManHinhPhatState {
             title: const Text(Chu.kTaiAmThanh),
             trailing: const Text('m4a', style: TextStyle(color: MauK.phu)),
             onTap: () => Navigator.pop(c, 'amthanh')),
-        const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 12), child: Text(Chu.kTaiGhiChu, style: TextStyle(color: MauK.mo, fontSize: 12.5))),
+        const SizedBox(height: 12), // 1.9.11: bỏ chữ nhỏ giải thích (nút, thanh kéo, biểu tượng đã đủ hiểu)
       ])),
     );
     if (chon == null || !mounted) return;

@@ -152,7 +152,7 @@ class _BoTronState extends State<BoTron> {
             _cot(ten: Chu.tiengGocCot, icon: Icons.movie_outlined, giaTri: _goc, muc: _mucGoc, laGoc: true),
             _cot(ten: Chu.giongDichCot, icon: Icons.record_voice_over_outlined, giaTri: _doc, muc: _mucDoc, laGoc: false),
           ]),
-          Text(widget.dangChay ? Chu.boTronGhiChu : Chu.boTronChuaChay, style: Theme.of(context).textTheme.bodySmall),
+          if (!widget.dangChay) Text(Chu.boTronChuaChay, style: Theme.of(context).textTheme.bodySmall), // 1.9.11: bỏ chữ nhỏ giải thích (nút, thanh kéo, biểu tượng đã đủ hiểu)
         ]),
       ),
     );

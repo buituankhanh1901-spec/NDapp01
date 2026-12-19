@@ -202,6 +202,10 @@ void main() {
       await t.pump();
     }
     await t.pumpAndSettle();
+    // 1.9.11: sai → tiêu đề báo "Mã chưa đúng" một lúc rồi về "Nhập mã PIN"
+    expect(find.text('Mã chưa đúng'), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
     expect(find.text('Nhập mã PIN'), findsOneWidget);
     expect(find.byKey(const Key('nutThemRieng')), findsNothing);
   });

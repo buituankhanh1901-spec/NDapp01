@@ -459,7 +459,7 @@ class _ManHinhTimState extends State<ManHinhTim> {
         content: const Text(Chu.hoiXoaHetTim),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(Chu.huy)),
-          TextButton(key: const Key('dongYXoaTim'), onPressed: () => Navigator.pop(c, true), child: const Text(Chu.xoaHet)),
+          TextButton(key: const Key('dongYXoaTim'), style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error), onPressed: () => Navigator.pop(c, true), child: const Text(Chu.xoaHet)),
         ],
       ),
     );

@@ -204,7 +204,6 @@ class _ManHinhPhienDichState extends State<ManHinhPhienDich> {
                 key: const Key('batLuuSrt'),
                 contentPadding: EdgeInsets.zero,
                 title: const Text(Chu.luuSrt),
-                subtitle: const Text(Chu.luuSrtGhiChu),
                 value: c.luuSrt,
                 onChanged: (v) {
                   HopDen.thaoTac('Lưu phụ đề = $v');
@@ -217,7 +216,6 @@ class _ManHinhPhienDichState extends State<ManHinhPhienDich> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.auto_stories_outlined),
                 title: Text('${Chu.soThuatNgu} ($_soMuc)'),
-                subtitle: const Text(Chu.soThuatNguGhiChu),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _moSo,
               ),
@@ -229,8 +227,7 @@ class _ManHinhPhienDichState extends State<ManHinhPhienDich> {
                 icon: const Icon(Icons.menu_book_outlined),
                 label: const Text(Chu.xemSkill),
               ),
-              const SizedBox(height: KichThuoc.khe),
-              Text(Chu.phienDichGhiChu, style: Theme.of(context).textTheme.bodySmall),
+              // 1.9.11: bỏ chữ nhỏ giải thích (nút, thanh kéo, biểu tượng đã đủ hiểu)
             ],
           ),
         ),

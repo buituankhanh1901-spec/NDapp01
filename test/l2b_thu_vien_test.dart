@@ -185,6 +185,10 @@ void main() {
     await go(t, '1111');
     expect(tieuDe(t), contains('lại'));
     await go(t, '2222');
+    // (luồng 1 sửa, 1.9.11) không khớp → báo "Hai mã chưa khớp" một lúc rồi mới về "Đặt mã PIN"
+    expect(tieuDe(t), contains('khớp'));
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
     expect(tieuDe(t), contains('Đặt'), reason: 'không khớp → quay về đặt PIN');
     await go(t, '1234');
     await go(t, '1234');
@@ -207,18 +211,34 @@ void main() {
     await t.pump();
     await t.tap(find.byKey(const Key('nutXoaSo')));
     await t.pump();
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 4; i++) {
       await go(t, '0000');
     }
+    // (luồng 1 sửa, 1.9.11) lần sai thứ 5: không pumpAndSettle vì giờ có đồng hồ đếm ngược chạy từng giây
+    for (final c in '0000'.split('')) {
+      await t.tap(find.byKey(Key('phim_$c')));
+      await t.pump(const Duration(milliseconds: 30));
+    }
+    await t.pump(const Duration(milliseconds: 500));
+    expect(tieuDe(t), contains('Thử lại sau'));
     expect(tieuDe(t), contains('30'));
+    await t.pump(const Duration(seconds: 3));
+    expect(tieuDe(t), contains('27'), reason: 'đếm ngược từng giây');
     final truoc = lenh('riengThuPin').length;
-    await go(t, '1234');
+    expect(find.byKey(const Key('phim_1')).hitTestable(), findsNothing, reason: 'đang chờ thì bàn phím khoá');
+    await t.tap(find.byKey(const Key('phim_1')), warnIfMissed: false);
+    await t.pump(const Duration(milliseconds: 500));
     expect(lenh('riengThuPin').length, truoc, reason: 'đang chờ mà vẫn thử PIN');
     // đóng mở lại
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(app(const ManRiengTu()));
-    await t.pumpAndSettle();
-    expect(tieuDe(t), contains('30'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(tieuDe(t), contains('Thử lại sau'));
+    // hết giờ chờ → tự về "Nhập mã PIN", bàn phím bấm lại được
+    await t.pump(const Duration(seconds: 31));
+    expect(tieuDe(t), contains('Nhập mã PIN'));
+    expect(find.byKey(const Key('phim_1')).hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('L2c vân tay: máy có + đã có PIN → tự hỏi vân tay; nút Vân tay bấm lại được', (t) async {

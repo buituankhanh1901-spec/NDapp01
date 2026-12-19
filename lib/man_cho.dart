@@ -17,7 +17,8 @@ import 'logo.dart';
 import 'tai_khoan.dart';
 
 const _nen = Color(0xFF141416), _chu = Color(0xFFF2F2F2), _vang = Color(0xFFFFC233), _mo = Color(0xFF8E8E96), _ray = Color(0xFF2A2A2E);
-const kPhienBan = '1.7.3';
+/// Số phiên bản hiện ở màn chờ và trang Của tôi. PHẢI khớp `version:` trong pubspec.yaml (test phien_ban_test kiểm).
+const kPhienBan = '1.9.11';
 const kCoLogo = 120.0; // khớp biểu tượng màn chờ hệ thống (120dp giữa màn)
 const kGiuMs = 500, kMoMs = 250;
 

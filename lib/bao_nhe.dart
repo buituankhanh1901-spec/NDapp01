@@ -191,7 +191,7 @@ Future<bool> hoiChac(BuildContext context, String hoi, {String nut = Chu.xoa}) a
     context: context,
     builder: (c) => AlertDialog(content: Text(hoi), actions: [
       TextButton(key: const Key('hoiHuy'), onPressed: () => Navigator.pop(c, false), child: const Text(Chu.huy)),
-      TextButton(key: const Key('hoiDongY'), onPressed: () => Navigator.pop(c, true), child: Text(nut)),
+      TextButton(key: const Key('hoiDongY'), style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error), onPressed: () => Navigator.pop(c, true), child: Text(nut)),
     ]),
   );
   return r == true;

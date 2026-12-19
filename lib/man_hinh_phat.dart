@@ -1485,7 +1485,6 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         key: const Key('ccTuOnDinh'),
         contentPadding: const EdgeInsets.only(left: 4),
         title: const Text(Chu.ltTuOnDinh, style: TextStyle(color: MauRap.chu, fontSize: 15)),
-        subtitle: Text(_pp.tuOnDinh ? Chu.ltTuOnDinhBat : Chu.ltTuOnDinhTat, style: const TextStyle(color: MauRap.chuPhu, fontSize: 12)),
         value: _pp.tuOnDinh,
         onChanged: (b) => _pp.datGiongLt(tuDong: b),
       ),

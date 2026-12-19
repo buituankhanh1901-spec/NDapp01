@@ -10,6 +10,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'bao_nhe.dart';
 import 'chu.dart';
 import 'hop_den.dart';
@@ -625,6 +627,10 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
   String _pinDau = ''; // đặt PIN: lần nhập thứ nhất
   bool _sai = false;
   final _luot = LuotPin();
+  /// 1.9.11 TT: dòng tiêu đề tạm thời (sai mã, hai mã chưa khớp, chưa nhận vân tay) thay cho tiêu đề thường
+  String? _baoTam;
+  Timer? _demNguoc; // 1.9.11: đếm ngược khi bị tạm khoá
+  int _conGiay = 0; // số giây còn phải chờ (đếm bằng nhịp đồng hồ, không đọc giờ máy mỗi lần vẽ)
   List<MucRieng> _ds = const [];
   bool _dangChep = false;
   bool _dangChonTep = false;
@@ -668,6 +674,7 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hoi?.cancel();
+    _demNguoc?.cancel();
     ThuVienApi.khoa(); // TL5
     ThuVienApi.baoMat(false);
     super.dispose();
@@ -680,16 +687,51 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
     if (!mounted) return;
     if (cho > 0) _luot.khoaDen = DateTime.now().add(Duration(milliseconds: cho));
     setState(() => (_coPin = co, _vanTay = vt && co));
+    _chayDemNguoc();
     if (co && vt) _thuVanTay();
   }
 
-  Future<void> _thuVanTay() async {
-    if (await ThuVienApi.vanTay()) _daMo();
+  /// 1.9.11: bị tạm khoá → tiêu đề đếm ngược từng giây; hết giờ tự trở lại "Nhập mã PIN" (trước đứng yên "30 giây").
+  void _chayDemNguoc() {
+    _demNguoc?.cancel();
+    if (!_luot.dangCho) return;
+    _conGiay = (_luot.khoaDen!.difference(DateTime.now()).inMilliseconds / 1000).ceil();
+    _demNguoc = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() {
+        _conGiay--;
+        if (_conGiay <= 0) {
+          t.cancel();
+          _luot.khoaDen = null;
+        }
+      });
+    });
+  }
+
+  void _baoNhanh(String chu) {
+    setState(() => _baoTam = chu);
+    Future<void>.delayed(const Duration(milliseconds: 1600), () {
+      if (mounted && _baoTam == chu) setState(() => _baoTam = null);
+    });
+  }
+
+  Future<void> _thuVanTay({bool tuBam = false}) async {
+    if (await ThuVienApi.vanTay()) {
+      _daMo();
+    } else if (tuBam && mounted) {
+      // 1.9.11: bấm vân tay mà không nhận → báo ngay ở tiêu đề (trước im lặng)
+      HapticFeedback.lightImpact();
+      _baoNhanh(Chu.chuaNhanVanTay);
+    }
   }
 
   Future<void> _daMo() async {
     HopDen.thaoTac('Riêng tư: đã mở');
-    setState(() => _mo = true);
+    HapticFeedback.lightImpact();
+    // 1.9.11: chấm thứ 4 kịp sáng rồi mới chuyển (mượt, không cụt)
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) return;
+    setState(() => (_mo = true, _baoTam = null, _sai = false));
     await _napDs();
     final c = widget.chuyen;
     if (c != null) _chepVao(c.uri, c.ten);
@@ -702,7 +744,8 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
 
   Future<void> _go(String k) async {
     if (_luot.dangCho || _pin.length >= 4) return;
-    setState(() => (_pin += k, _sai = false));
+    HapticFeedback.selectionClick(); // 1.9.11: chạm phím có rung nhẹ
+    setState(() => (_pin += k, _sai = false, _baoTam = null));
     if (_pin.length < 4) return;
     if (_coPin == false) {
       // TL4: đặt PIN lần đầu — nhập 2 lần
@@ -716,7 +759,9 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
         _daMo();
         return;
       }
+      HapticFeedback.heavyImpact();
       setState(() => (_sai = true, _pinDau = ''));
+      _baoNhanh(Chu.haiMaChuaKhop); // 1.9.11: trước chỉ lắc, không nói vì sao
     } else {
       if (await ThuVienApi.thuPin(_pin)) {
         _daMo();
@@ -726,7 +771,14 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
       final cho = await ThuVienApi.choPin(); // 1.9.7 T2: lõi đếm và khoá thật, giao diện theo lõi
       if (cho > 0) _luot.khoaDen = DateTime.now().add(Duration(milliseconds: cho));
       if (!mounted) return;
+      HapticFeedback.heavyImpact(); // 1.9.11
       setState(() => _sai = true);
+      if (_luot.dangCho) {
+        _chayDemNguoc();
+      } else {
+        final con = 5 - _luot.sai;
+        _baoNhanh(con <= 2 ? '${Chu.maChuaDung} · ${Chu.con} $con ${Chu.lan}' : Chu.maChuaDung);
+      }
     }
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (mounted) setState(() => _pin = '');
@@ -745,7 +797,18 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
     setState(() => _dangChep = false);
     await _napDs();
     if (!mounted) return;
-    baoNhe(context, r == 'ok' ? Chu.daCatRieng : r == 'conGoc' ? Chu.daCatConGoc : Chu.khongCatDuoc);
+    var bao = r == 'ok' ? Chu.daCatRieng : r == 'conGoc' ? Chu.daCatConGoc : Chu.khongCatDuoc;
+    // 1.9.11: bỏ ô chữ nhỏ cố định "Gỡ app là mất…" dưới két; chỉ nhắc MỘT lần, gộp vào lời báo của lần cất đầu tiên
+    if (r == 'ok' || r == 'conGoc') {
+      try {
+        final p = await SharedPreferences.getInstance();
+        if (!(p.getBool('ketDaNhacGo') ?? false)) {
+          await p.setBool('ketDaNhacGo', true);
+          bao = '$bao. ${Chu.goAppMat}';
+        }
+      } catch (_) {}
+    }
+    if (mounted) baoNhe(context, bao);
   }
 
   Future<void> _themTuMay() async {
@@ -804,14 +867,24 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
           ),
         );
     Widget hang(List<Widget> c) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final x in c) Padding(padding: const EdgeInsets.symmetric(horizontal: 13), child: x)]));
-    final tieuDe = _coPin == false ? (_pinDau.isEmpty ? Chu.datMaPin : Chu.nhapLaiMaPin) : (_luot.dangCho ? Chu.thuLaiSau30 : Chu.nhapMaPin);
+    final tieuDe = _luot.dangCho
+        ? '${Chu.thuLaiSau} ${_conGiay.clamp(1, 9999)} ${Chu.giay}'
+        : _baoTam ?? (_coPin == false ? (_pinDau.isEmpty ? Chu.datMaPin : Chu.nhapLaiMaPin) : Chu.nhapMaPin);
+    final khoaPhim = _luot.dangCho;
     return Column(children: [
       SizedBox(height: s < 60 ? 0 : 8),
       if (!thap) ...[
-        Container(width: 64, height: 64, decoration: const BoxDecoration(color: MauK.timNen, shape: BoxShape.circle), child: const Icon(Icons.lock_outline, color: MauK.tim, size: 30)),
+        Container(width: 64, height: 64, decoration: const BoxDecoration(color: MauK.timNen, shape: BoxShape.circle), child: Icon(khoaPhim ? Icons.lock_clock_outlined : Icons.lock_outline, color: MauK.tim, size: 30)),
         const SizedBox(height: 14),
       ],
-      Text(tieuDe, key: const Key('tieuDePin'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+      // 1.9.11: tiêu đề đổi chữ bằng mờ dần (không giật); báo lỗi tô màu đỏ dịu
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        child: Text(tieuDe,
+            key: const Key('tieuDePin'),
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: (_baoTam != null && _baoTam != Chu.chuaNhanVanTay) || khoaPhim ? MauK.doK : MauK.chu)),
+        layoutBuilder: (c, cu) => Stack(alignment: Alignment.center, children: [...cu, if (c != null) c]),
+      ),
       const SizedBox(height: 16),
       TweenAnimationBuilder<double>(
         key: ValueKey(_sai),
@@ -829,26 +902,49 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
         ]),
       ),
       const Spacer(),
+      AnimatedOpacity(
+        opacity: khoaPhim ? 0.35 : 1, // 1.9.11: đang tạm khoá → bàn phím mờ đi, nhìn là biết chưa bấm được
+        duration: const Duration(milliseconds: 220),
+        child: IgnorePointer(ignoring: khoaPhim, child: Column(children: [
       hang([phim('1'), phim('2'), phim('3')]),
       hang([phim('4'), phim('5'), phim('6')]),
       hang([phim('7'), phim('8'), phim('9')]),
       hang([
-        SizedBox(width: s, height: s, child: _vanTay ? IconButton(key: const Key('nutVanTay'), tooltip: Chu.vanTay, iconSize: 32, color: MauK.tim, icon: const Icon(Icons.fingerprint), onPressed: _thuVanTay) : null),
+        SizedBox(width: s, height: s, child: _vanTay ? IconButton(key: const Key('nutVanTay'), tooltip: Chu.vanTay, iconSize: 32, color: MauK.tim, icon: const Icon(Icons.fingerprint), onPressed: () => _thuVanTay(tuBam: true)) : null),
         phim('0'),
         SizedBox(
             width: s,
             height: s,
-            child: IconButton(key: const Key('nutXoaSo'), tooltip: Chu.xoa, color: MauK.chu, icon: const Icon(Icons.backspace_outlined), onPressed: () => setState(() => _pin = _pin.isEmpty ? '' : _pin.substring(0, _pin.length - 1)))),
+            child: IconButton(
+                key: const Key('nutXoaSo'),
+                tooltip: Chu.xoa,
+                color: MauK.chu,
+                icon: const Icon(Icons.backspace_outlined),
+                onPressed: () {
+                  if (_pin.isNotEmpty) HapticFeedback.selectionClick();
+                  setState(() => _pin = _pin.isEmpty ? '' : _pin.substring(0, _pin.length - 1));
+                })),
       ]),
+        ])),
+      ),
       SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
     ]);
   }
 
+  /// 1.9.11: mở / khoá két chuyển bằng mờ dần + phóng nhẹ (trước danh sách bật ra cụt lủn)
   @override
-  Widget build(BuildContext context) {
-    if (!_mo) {
-      return Scaffold(backgroundColor: MauK.nen, body: Column(children: [_dauMan(context, ''), Expanded(child: _coPin == null ? const SizedBox.shrink() : _banPhim())]));
-    }
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(a), child: c)),
+        child: KeyedSubtree(key: ValueKey(_mo), child: _mo ? _manMo(context) : _manKhoa(context)),
+      );
+
+  Widget _manKhoa(BuildContext context) =>
+      Scaffold(backgroundColor: MauK.nen, body: Column(children: [_dauMan(context, ''), Expanded(child: _coPin == null ? const SizedBox.shrink() : _banPhim())]));
+
+  Widget _manMo(BuildContext context) {
     return Scaffold(
       backgroundColor: MauK.nen,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -857,8 +953,15 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
             // 1.9.9 KL1: khoá NGAY tại chỗ rồi mới rời màn (trước chỉ rời màn, khoá nhờ dispose — rời màn không được thì két vẫn mở)
             HopDen.thaoTac('Bấm Khoá lại két Riêng tư');
             ThuVienApi.khoa();
-            setState(() => (_mo = false, _pin = '', _sai = false));
-            Navigator.of(context).maybePop();
+            HapticFeedback.lightImpact();
+            // 1.9.11: rời màn luôn — trước đổi sang bàn phím PIN rồi mới đóng nên bàn phím chớp lên một nhịp.
+            //  Không rời được (két là màn gốc) thì mới về màn nhập PIN.
+            final nav = Navigator.of(context);
+            if (nav.canPop()) {
+              nav.pop();
+            } else {
+              setState(() => (_mo = false, _pin = '', _sai = false));
+            }
           }),
           IconButton(key: const Key('nutThemRieng'), tooltip: Chu.themVideo, icon: const Icon(Icons.add), onPressed: _dangChep ? null : _themTuMay),
         ]),
@@ -889,16 +992,6 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
                   ]),
                 ),
               ),
-            Container(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: MauK.the, borderRadius: BorderRadius.circular(14)),
-              child: const Row(children: [
-                Icon(Icons.lock_outline, size: 20, color: MauK.phu),
-                SizedBox(width: 10),
-                Expanded(child: Text(Chu.goAppMat, style: TextStyle(fontSize: 13.5, color: MauK.phu))),
-              ]),
-            ),
           ]),
         ),
       ]),
