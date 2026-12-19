@@ -208,6 +208,27 @@ void main() {
     TaiKhoan.ban.daDangNhap = false;
   });
 
+  test('HV1 video chỉ dành cho hội viên kênh → báo hoiVien, KHÔNG sang trình phát chính thức, 2,5 giây sau báo hết video (tự sang bài kế)', () async {
+    final l = LoiGia();
+    final loi = <String>[];
+    var duPhong = 0, het = 0;
+    l.cho.complete({'ok': false, 'loi': 'PaidContentException This video is only available for members of the channel of this video'});
+    final k = KhungPhatTuDong('POD1fLzA-9g', 0, loi: l, taoDuPhong: (id, ms) {
+      duPhong++;
+      return KhungGia.tao(id, ms);
+    }, nhip: const Duration(milliseconds: 50));
+    k.loi.listen(loi.add);
+    k.ketThuc.listen((_) => het++);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(loi.last, 'hoiVien');
+    expect(duPhong, 0);
+    expect(het, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 2600));
+    expect(het, 1);
+    expect(k.laGoc, true);
+    k.dong();
+  });
+
   test('G1 lấy luồng lỗi → tự chuyển sang trình phát dự phòng đúng chỗ đang xem, ghi hộp đen', () async {
     final l = LoiGia();
     final k = KhungPhatTuDong('GJLlxj_dtq8', 42000, loi: l, taoDuPhong: KhungGia.tao, nhip: const Duration(milliseconds: 50));

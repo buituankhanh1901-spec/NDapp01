@@ -67,10 +67,27 @@ extension _TrangXemK on _ManHinhPhatState {
             title: const Text(Chu.kTaiAmThanh),
             trailing: const Text('m4a', style: TextStyle(color: MauK.phu)),
             onTap: () => Navigator.pop(c, 'amthanh')),
+        // 1.9.11: tải phụ đề .srt — bản đã dịch (lời Việt đã dịch xong) và bản gốc (nguyên phụ đề video)
+        if (_vi.any((x) => x.isNotEmpty))
+          ListTile(
+              key: const Key('taiSrtDich'),
+              minTileHeight: 56,
+              leading: const Icon(Icons.translate),
+              title: const Text(Chu.kSrtDaDich),
+              trailing: const Text('.srt', style: TextStyle(color: MauK.phu)),
+              onTap: () => Navigator.pop(c, 'srtDich')),
+        ListTile(
+            key: const Key('taiSrtGoc'),
+            minTileHeight: 56,
+            leading: const Icon(Icons.subtitles_outlined),
+            title: const Text(Chu.kSrtGoc),
+            trailing: const Text('.srt', style: TextStyle(color: MauK.phu)),
+            onTap: () => Navigator.pop(c, 'srtGoc')),
         const SizedBox(height: 12), // 1.9.11: bỏ chữ nhỏ giải thích (nút, thanh kéo, biểu tượng đã đủ hiểu)
       ])),
     );
     if (chon == null || !mounted) return;
+    if (chon == 'srtDich' || chon == 'srtGoc') return _luuSrtK(dich: chon == 'srtDich');
     // mục 15: Android 13+ cần xin quyền thông báo để hiện tiến độ tải trên thanh thông báo (chỉ hỏi 1 lần, từ chối vẫn tải)
     DongCo.kenh.invokeMethod<void>('xinThongBao').catchError((Object e) => HopDen.loi('Xin quyền thông báo: $e'));
     final r = await TaiVeK.ban.batDau(v, chon);
@@ -81,6 +98,18 @@ extension _TrangXemK on _ManHinhPhatState {
       'dangTai' => Chu.kDangTaiRoi,
       _ => '${Chu.kTaiLoi}: $r',
     });
+  }
+
+  Future<void> _luuSrtK({required bool dich}) async {
+    HopDen.thaoTac('Tải phụ đề .srt ${dich ? 'đã dịch' : 'gốc'} (${_ds.length} câu)');
+    final noiDung = dungSrt(_ds, _viCua, dich: dich);
+    if (noiDung.isEmpty) return _baoNhanh(Chu.kChuaCoPhuDe);
+    final r = await DongCo.kenh.invokeMethod<Map>('luuSrtTep', {'ten': '${_video.ten}${dich ? ' (tiếng Việt)' : ''}', 'noiDung': noiDung}).catchError((Object e) {
+      HopDen.loi('Lưu srt: $e');
+      return <String, Object?>{'loi': '$e'};
+    });
+    if (!mounted) return;
+    _baoNhanh(r?['noi'] != null ? Chu.kDaLuuSrt : Chu.kTaiLoi);
   }
 
   Widget _nutK(String chu, IconData ic, VoidCallback bam, {bool bat = false, String? khoa, bool chiIcon = false}) => Padding(

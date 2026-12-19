@@ -371,6 +371,7 @@ class Chu {
 
   // ---- 1.6.6.1 ----
   static const moKhoa = 'Mở khoá';
+  static const giuDeMo = 'Giữ để mở khoá';
   static const khoaMan = 'Khoá màn hình';
   static const lapCau = 'Lặp câu này';
   static const lapTu = 'Lặp từ';
@@ -548,6 +549,9 @@ class Chu {
   static const kXemSau = 'Xem sau';
   static const kChuaLuu = 'Chưa lưu video nào.';
   static const kDaTai = 'Đã tải';
+  static const loiHoiVien = 'Video chỉ dành cho hội viên của kênh.';
+  static const loiHoiVienKe = 'Video chỉ dành cho hội viên của kênh. Đang chuyển sang video kế tiếp.';
+  static const kDangTaiNgan = 'Đang tải';
   static const kChuaTai = 'Chưa tải video nào. Bấm "Tải" ở trang xem video.';
   static const kHuyTai = 'Huỷ tải';
   static const kXoaTep = 'Xoá file';
@@ -567,6 +571,10 @@ class Chu {
   static const kTaiVe = 'Tải về';
   static const kTaiVideo = 'Tải video';
   static const kTaiAmThanh = 'Chỉ tải âm thanh';
+  static const kSrtDaDich = 'Phụ đề đã dịch';
+  static const kSrtGoc = 'Phụ đề gốc';
+  static const kDaLuuSrt = 'Đã lưu phụ đề vào Download/NgheDich01';
+  static const kChuaCoPhuDe = 'Video này chưa có phụ đề';
   static const kTaiGhiChu = 'File lưu trong máy (thư mục Movies hoặc Music / NgheDich), xem được khi không có mạng.';
   static const kDangTaiVideo = 'Đang tải video. Xem tiến độ ở thẻ Của tôi.';
   static const kDangTaiAmThanh = 'Đang tải âm thanh. Xem tiến độ ở thẻ Của tôi.';

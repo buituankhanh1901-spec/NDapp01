@@ -444,9 +444,35 @@ void main() {
     expect(goi.where((c) => c.method == 'batDauDichBai'), isEmpty, reason: 'đang khoá thì không bấm được');
     await t.tapAt(const Offset(400, 300));
     await t.pump(const Duration(milliseconds: 300));
+    // 1.9.11: chạm nhanh vào nút mở thì KHÔNG mở (chống chạm nhầm)
     await t.tap(find.byKey(const Key('nutMoKhoa')));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('lopKhoa')), findsOneWidget, reason: 'chạm nhanh không được mở khoá');
+    // giữ 0,6 giây → mở
+    final g = await t.startGesture(t.getCenter(find.byKey(const Key('nutMoKhoa'))));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('lopKhoa')), findsOneWidget, reason: 'mới giữ nửa chừng');
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await g.up();
     await t.pump();
     expect(find.byKey(const Key('lopKhoa')), findsNothing);
+    await t.pump(const Duration(seconds: 4));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('M14b đang khoá mà vuốt Quay lại → không thoát, hiện nút mở', (t) async {
+    const v = VideoYt(id: 'GJLlxj_dtq8', ten: 'Video gốc', giay: 100);
+    await t.pumpWidget(MaterialApp(home: ManHinhPhat(pd: pdGia(3), video: v)));
+    await t.pump();
+    await t.tap(find.byKey(const Key('nutKhoa')));
+    await t.pump(const Duration(milliseconds: 1200));
+    final nav = t.state<NavigatorState>(find.byType(Navigator));
+    await nav.maybePop();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ManHinhPhat), findsOneWidget);
+    expect(t.widget<AnimatedOpacity>(find.ancestor(of: find.byKey(const Key('nutMoKhoa')), matching: find.byType(AnimatedOpacity)).first).opacity, 1);
     await t.pump(const Duration(seconds: 4));
     await t.pumpWidget(const SizedBox());
   });

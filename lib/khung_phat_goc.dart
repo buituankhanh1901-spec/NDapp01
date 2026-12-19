@@ -88,6 +88,9 @@ class LoiPhatThat implements LoiPhatGoc {
 /// 1.7.4.1: máy chủ video bắt "xác minh không phải robot" (chặn theo mạng/IP, mọi app bên thứ ba đều gặp).
 ///  BC1 gặp lần đầu → chờ 1,5 giây thử lại 1 lần   BC2 vẫn bị → báo 'biChan', KHÔNG chuyển sang trình phát nhúng
 ///  (trình phát nhúng cũng chỉ hiện trang bắt đăng nhập)   BC3 thuLai() để thử lại sau khi đổi mạng
+/// 1.9.12: video chỉ hội viên kênh mới xem được (NewPipe: PaidContentException "only available for members").
+bool laChiHoiVien(String loi) => loi.contains('PaidContent') || loi.toLowerCase().contains('members of the channel');
+
 bool laBiChan(String l) {
   final t = l.toLowerCase();
   return t.contains('not a bot') || t.contains('confirm you') || t.contains('confirm that you') || t.contains('biChan'.toLowerCase());
@@ -213,6 +216,17 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
         }
         HopDen.loi('Máy chủ video bắt xác minh với mạng này: $l'); // BC2
         _loi.add('biChan');
+        return;
+      }
+      // 1.9.12: video chỉ dành cho hội viên kênh → không ai phát được nếu chưa là hội viên. Trước đây chuyển sang
+      //  trình phát chính thức → hiện màn tiếng Anh "Members-only content" và đứng đó. Giờ: báo bằng tiếng Việt,
+      //  2,5 giây sau coi như hết video → đang phát danh sách thì tự sang video kế tiếp.
+      if (laChiHoiVien(l)) {
+        HopDen.loi('Video chỉ dành cho hội viên kênh → bỏ qua');
+        _loi.add('hoiVien');
+        Future<void>.delayed(const Duration(milliseconds: 2500), () {
+          if (!_dong) _ketThuc.add(null);
+        });
         return;
       }
       _chuyen('lấy luồng: $l');

@@ -129,6 +129,13 @@ class MainActivity : FlutterActivity() {
                     "ytAnhTua" -> chayNenLoi(r, ten = "ytAnhTua", viec = { NguonYoutube.anhTua(call.argument("id") ?: "") })
                     "ngheGiong" -> ngheGiong(r)
                     "chonTepChu" -> chonTepChu(r)
+                    // 1.9.11: tải phụ đề video đang xem ra tệp .srt trong Download/NgheDich01
+                    "luuSrtTep" -> chayNenLoi(r, ten = "luuSrtTep") {
+                        val ten = (call.argument<String>("ten") ?: "phu-de").replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().take(80).ifEmpty { "phu-de" } + ".srt"
+                        val tam = java.io.File(cacheDir, "xuat_phude.srt"); tam.writeText(call.argument<String>("noiDung") ?: "")
+                        val noi = LuuPhuDe.xuatRaDownload(this, tam, ten); tam.delete()
+                        if (noi == null) mapOf("loi" to "khongLuu") else mapOf("noi" to noi)
+                    }
                     "xinThongBao" -> { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4471); r.success(null) }
                     "ytTim" -> chayNenLoi(r, ten = "ytTim", viec = { NguonYoutube.timKiem(call.argument("q") ?: "", call.argument("trang")).let { t -> mapOf("muc" to t.muc.map { it.map() }, "tiep" to t.tiep) } })
                     "ytThinhHanh" -> chayNenLoi(r, ten = "ytThinhHanh", viec = { NguonYoutube.thinhHanh(call.argument("trang")).let { t -> mapOf("muc" to t.muc.map { it.map() }, "tiep" to t.tiep) } })

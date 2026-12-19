@@ -46,6 +46,7 @@ import 'menu_video.dart';
 import 'giong_lt.dart';
 import 'phien_phat.dart';
 import 'phu_de_truot.dart';
+import 'srt.dart';
 import 'thanh_tien_do_k.dart';
 import 'man_hinh_video.dart' show gioPhut;
 import 'trinh_phat.dart';
@@ -508,6 +509,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
   bool _khoaMan = false; // M14
   bool _hienMoKhoa = false;
   Timer? _anMoKhoa;
+  int _demKhoa = 0; // 1.9.11: mỗi lần khoá / chạm khi đang khoá → biểu tượng ổ khoá hiện lên giữa màn một nhịp
   (int, int)? _lap; // M15: lặp từ câu a tới câu b
   final Set<int> _daMo = {}; // M16: câu đã bấm xem nghĩa
   (int, int)? _thich; // M17
@@ -705,14 +707,33 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     );
   }
 
-  // M14
+  // M14 (1.9.11 làm lại cho tinh tế):
+  //  - khoá: rung nhẹ, ổ khoá hiện giữa màn rồi mờ đi (trước nút điều khiển biến mất, không biết đã khoá chưa)
+  //  - mở: GIỮ nút 0,6 giây, vòng tròn chạy quanh ổ khoá; chạm nhanh không mở (trẻ con / chạm nhầm không mở được)
+  //  - đang khoá mà vuốt Quay lại: hiện nút mở thay vì im lặng
   void _doiKhoa(bool khoa) {
     HopDen.thaoTac(khoa ? 'Khoá màn hình' : 'Mở khoá màn hình');
     _anMoKhoa?.cancel();
+    HapticFeedback.mediumImpact();
     setState(() {
       _khoaMan = khoa;
       _hienMoKhoa = false;
-      if (khoa) _hienNut = false;
+      _demKhoa++; // ổ khoá đóng / mở hiện giữa màn một nhịp
+      _hienNut = !khoa; // mở khoá xong → nút điều khiển hiện lại để thấy đã mở
+    });
+  }
+
+  void _hienNutMo() {
+    _anMoKhoa?.cancel();
+    if (!_hienMoKhoa) HapticFeedback.selectionClick();
+    setState(() => _hienMoKhoa = true);
+    _henAnNutMo();
+  }
+
+  void _henAnNutMo() {
+    _anMoKhoa?.cancel();
+    _anMoKhoa = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _hienMoKhoa = false);
     });
   }
 
@@ -720,33 +741,57 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         child: GestureDetector(
           key: const Key('lopKhoa'),
           behavior: HitTestBehavior.opaque,
-          onTap: () {
-            _anMoKhoa?.cancel();
-            setState(() => _hienMoKhoa = true);
-            _anMoKhoa = Timer(const Duration(seconds: 3), () {
-              if (mounted) setState(() => _hienMoKhoa = false);
-            });
-          },
-          child: Align(
-            alignment: const Alignment(0, 0.7),
-            child: AnimatedOpacity(
-              opacity: _hienMoKhoa ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: IgnorePointer(
-                ignoring: !_hienMoKhoa,
-                child: FilledButton.icon(
-                  key: const Key('nutMoKhoa'),
-                  style: FilledButton.styleFrom(
-                      backgroundColor: Colors.black.withValues(alpha: 0.7),
-                      foregroundColor: Colors.white),
-                  onPressed: () => _doiKhoa(false),
-                  icon: const Icon(Icons.lock_open),
-                  label: const Text(Chu.moKhoa),
+          onTap: _hienNutMo,
+          child: Stack(children: [
+            Align(
+              alignment: const Alignment(0, 0.7),
+              child: AnimatedOpacity(
+                opacity: _hienMoKhoa ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: IgnorePointer(
+                  ignoring: !_hienMoKhoa,
+                  child: _NutGiuMo(
+                    key: const Key('nutMoKhoa'),
+                    dangGiu: () => _anMoKhoa?.cancel(),
+                    thaRa: _henAnNutMo,
+                    mo: () => _doiKhoa(false),
+                  ),
                 ),
               ),
             ),
-          ),
+          ]),
         ),
+      );
+
+  /// Ổ khoá hiện giữa màn một nhịp mỗi lần khoá / mở (không chặn chạm).
+  Widget _nhayKhoa() => Positioned.fill(
+        child: Stack(children: [
+            // ổ khoá giữa màn: hiện lên rồi mờ dần (mỗi lần khoá)
+            Center(
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(_demKhoa),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 1100),
+                  builder: (_, v, __) {
+                    final hien = v < 0.25 ? v / 0.25 : (v > 0.7 ? (1 - v) / 0.3 : 1.0);
+                    return Opacity(
+                      opacity: hien.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: 0.85 + 0.15 * Curves.easeOutBack.transform((v / 0.25).clamp(0.0, 1.0)),
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
+                          child: Icon(_khoaMan ? Icons.lock_rounded : Icons.lock_open_rounded, color: Colors.white, size: 32),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+        ]),
       );
 
   Widget _nutKhoa() => IconButton(
@@ -1061,9 +1106,9 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(KichThuoc.le, 10, KichThuoc.le, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(laBiChan(_loi) ? Chu.loiBiChan : Chu.loiPhat,
+          Text(_loi == 'hoiVien' ? (_videoKe != null ? Chu.loiHoiVienKe : Chu.loiHoiVien) : (laBiChan(_loi) ? Chu.loiBiChan : Chu.loiPhat),
               style: TextStyle(color: _toi ? Mau.loi : Mau.chuLoi(context))),
-          if (_khung is KhungPhatTuDong)
+          if (_khung is KhungPhatTuDong && _loi != 'hoiVien')
             TextButton.icon(
               key: const Key('nutThuLaiPhat'),
               onPressed: () => _khung.thuLai(),
@@ -2108,7 +2153,10 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     // M14: khoá màn → lớp chặn chạm phủ lên trên, nút Quay lại cũng không ăn
     return PopScope(
       canPop: !_khoaMan,
-      child: _khoaMan ? Stack(children: [w, _lopKhoa()]) : w,
+      onPopInvokedWithResult: (daRoi, _) {
+        if (!daRoi && _khoaMan) _hienNutMo(); // 1.9.11: vuốt Quay lại khi đang khoá → hiện nút mở
+      },
+      child: Stack(children: [w, if (_khoaMan) _lopKhoa(), if (_demKhoa > 0) _nhayKhoa()]),
     );
   }
 
@@ -2130,4 +2178,67 @@ String cheTuTiengAnh(String s) {
   m.sort((a, b) => (b.end - b.start).compareTo(a.end - a.start));
   final w = m.first;
   return s.replaceRange(w.start, w.end, '_' * (w.end - w.start).clamp(3, 8));
+}
+
+
+/// 1.9.11 M14: nút mở khoá màn hình — giữ 0,6 giây, vòng tròn chạy quanh ổ khoá; thả sớm thì vòng lùi về.
+class _NutGiuMo extends StatefulWidget {
+  final VoidCallback mo, dangGiu, thaRa;
+  const _NutGiuMo({super.key, required this.mo, required this.dangGiu, required this.thaRa});
+  @override
+  State<_NutGiuMo> createState() => _NutGiuMoState();
+}
+
+class _NutGiuMoState extends State<_NutGiuMo> with SingleTickerProviderStateMixin {
+  late final _ac = AnimationController(vsync: this, duration: const Duration(milliseconds: 600))
+    ..addStatusListener((st) {
+      if (st == AnimationStatus.completed) widget.mo();
+    });
+
+  @override
+  void dispose() {
+    _ac.dispose();
+    super.dispose();
+  }
+
+  void _giu() {
+    widget.dangGiu();
+    HapticFeedback.selectionClick();
+    _ac.forward();
+  }
+
+  void _tha() {
+    if (_ac.isCompleted) return;
+    _ac.animateBack(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    widget.thaRa();
+  }
+
+  @override
+  // Listener (chạm thô), không dùng GestureDetector: lớp khoá phía sau cũng bắt chạm, hai bên tranh nhau
+  //  thì "giữ" chỉ được biết khi đã thả tay — vòng tròn không chạy kịp.
+  Widget build(BuildContext context) => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => _giu(),
+        onPointerUp: (_) => _tha(),
+        onPointerCancel: (_) => _tha(),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
+          decoration: BoxDecoration(color: const Color(0xB3000000), borderRadius: BorderRadius.circular(32)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 40,
+              height: 40,
+              child: AnimatedBuilder(
+                animation: _ac,
+                builder: (_, __) => Stack(alignment: Alignment.center, children: [
+                  CircularProgressIndicator(value: _ac.value, strokeWidth: 2.5, color: Colors.white, backgroundColor: const Color(0x33FFFFFF)),
+                  Icon(_ac.value > 0.95 ? Icons.lock_open_rounded : Icons.lock_rounded, color: Colors.white, size: 20),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(Chu.giuDeMo, style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+      );
 }

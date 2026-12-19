@@ -129,7 +129,10 @@ void main() {
   testWidgets('M1g file đã tải: chạm → phát; Xoá → hỏi lại, Huỷ giữ, Xoá thì mất; đang tải → Huỷ tải', (t) async {
     TaiVeK.ban.daTai = [const MucTai(ma: 'm1', id: 'tai00000001', loai: 'amThanh', ten: 'Bài đã tải', uri: 'content://1', xong: true)];
     await moCuaToi(t);
-    await cuon(t, find.byKey(const Key('daTai_m1')));
+    // (luồng 1 sửa, 1.9.11) file đã tải nằm trong Thư viện → ô "Đã tải" → trang Đã tải
+    await cuon(t, find.byKey(const Key('oDaTai')));
+    expect(find.descendant(of: find.byKey(const Key('oDaTai')), matching: find.text('1 file')), findsOneWidget);
+    await bam(t, find.byKey(const Key('oDaTai')));
     await bam(t, find.byKey(const Key('daTai_m1')));
     expect((lenh('phatTep').single.arguments as Map)['uri'], 'content://1');
     await t.pump(const Duration(seconds: 4));

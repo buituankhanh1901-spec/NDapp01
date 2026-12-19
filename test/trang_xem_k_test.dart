@@ -108,6 +108,17 @@ void main() {
     expect(t.getSize(find.byKey(const Key('nutTaiK'))).height, greaterThanOrEqualTo(40));
   });
 
+  testWidgets('B4b bảng Tải: chưa dịch thì chỉ có Phụ đề gốc; bấm → lưu nguyên phụ đề video qua lõi', (t) async {
+    await mo(t);
+    await bam(t, find.byKey(const Key('nutTaiK')));
+    expect(find.byKey(const Key('taiSrtDich')), findsNothing, reason: 'chưa dịch thì không có bản đã dịch');
+    await bam(t, find.byKey(const Key('taiSrtGoc')));
+    final a = goi.where((x) => x.method == 'luuSrtTep').single.arguments as Map;
+    expect(a['ten'], 'Video thử');
+    expect(a['noiDung'] as String, startsWith('1\n00:00:'));
+    await t.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('B5 mô tả: bản dịch tiếng Việt, Xem bản gốc, mốc giờ bấm được → tua', (t) async {
     await mo(t);
     expect(find.byKey(const Key('oMoTa')), findsOneWidget);

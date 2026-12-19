@@ -17,8 +17,7 @@ import 'co_man.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cau_hinh.dart';
 import 'chu.dart';
-import 'man_thu_vien.dart' show OThuVien, moTep;
-import 'thu_vien.dart' show ThuVienApi;
+import 'man_thu_vien.dart' show OThuVien;
 import 'dong_co.dart';
 import 'hop_den.dart';
 import 'ung_ho.dart' show NutUngHoDap;
@@ -1444,29 +1443,12 @@ class _TrangToiState extends State<_TrangToi> {
 
   void _mo(VideoYt v, {int ms = 0}) => moVideoYt(context, v, goc: widget.goc, dich: widget.dich, ms: ms).then((_) => _tai());
 
-  Future<void> _phatTep(MucTai m) async {
-    HopDen.thaoTac('Phát file đã tải ${m.id}');
-    // 1.9.9 MT1: mở bằng trình phát đầy đủ như file trong máy (trước chỉ phát ngầm: không có màn phát, không nút dừng,
-    //  thanh phát nhỏ không hiện dù thông báo bảo mở thanh phát nhỏ, và chiếm trình phát của video đang ở thanh nhỏ)
-    final id = await ThuVienApi.dangKy(m.uri, m.ten, Chu.kDaTaiNut);
-    if (!mounted) return;
-    if (id.isNotEmpty) {
-      await moTep(context, id: id, ten: m.ten, nhan: Chu.kDaTaiNut, dich: widget.dich);
-      return;
-    }
-    try {
-      await DongCo.kenh.invokeMethod('phatTep', {'uri': m.uri, 'ten': m.ten, 'ms': 0});
-    } catch (e) {
-      HopDen.loi('Phát file: $e');
-    }
-    if (mounted) baoNhe(context, m.amThanh ? Chu.kDangNgheTep : Chu.kDangPhatTep);
-  }
+  // 1.9.11: phát file đã tải chuyển sang TrangDaTaiK (man_thu_vien.dart)
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: TaiVeK.ban,
         builder: (context, _) {
-          final tv = TaiVeK.ban;
           return RefreshIndicator(
             onRefresh: _tai,
             child: ListView(key: const Key('dsCuaToi'), padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: chuaCuoi()), children: [
@@ -1498,41 +1480,7 @@ class _TrangToiState extends State<_TrangToi> {
                       .push(MaterialPageRoute<void>(builder: (_) => Theme(data: chuDeToi(), child: ManHinhDanhSach(ten: '', goc: widget.goc, dich: widget.dich))))
                       .then((_) => _tai()),
                   o: _xemSau.isEmpty ? [const Center(child: Text(Chu.kChuaLuu, style: TextStyle(color: MauK.phu)))] : [for (final v in _xemSau) OVideoK(v: v, goc: widget.goc, dich: widget.dich, onTap: () => _mo(v))]),
-              const Padding(padding: EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text(Chu.kDaTai, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-              for (final m in tv.dangTai)
-                ListTile(
-                  key: Key('dangTai_${m.ma}'),
-                  leading: const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
-                  title: Text(m.ten.isEmpty ? m.id : m.ten, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: LinearProgressIndicator(value: m.pt / 100, color: MauK.cam, backgroundColor: MauK.the2),
-                  trailing: IconButton(tooltip: Chu.kHuyTai, icon: const Icon(Icons.close), onPressed: () => tv.huy(m.ma)),
-                ),
-              if (tv.daTai.isEmpty && tv.dangTai.isEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text(Chu.kChuaTai, style: TextStyle(color: MauK.phu, fontSize: 13.5))),
-              for (final m in tv.daTai)
-                ListTile(
-                  key: Key('daTai_${m.ma}'),
-                  leading: Icon(m.amThanh ? Icons.music_note_outlined : Icons.movie_outlined, color: MauK.phu),
-                  title: Text(m.ten.isEmpty ? m.id : m.ten, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${m.amThanh ? Chu.kChiAmThanh : Chu.kVideo} · ${m.moTa}${m.byte > 0 ? ' · ${(m.byte / 1048576).toStringAsFixed(0)} MB' : ''}', style: const TextStyle(color: MauK.phu, fontSize: 12.5)),
-                  onTap: () => _phatTep(m),
-                  trailing: IconButton(
-                      tooltip: Chu.kXoaTep,
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () async {
-                        final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (c) => AlertDialog(content: const Text(Chu.kHoiXoaTep), actions: [
-                                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(Chu.huy)),
-                                  TextButton(style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error), onPressed: () => Navigator.pop(c, true), child: const Text(Chu.xoa)),
-                                ]));
-                        if (ok == true) {
-                          // 1.9.9 X28: đang phát đúng file này (mở từ File đã tải) → tắt trước khi xoá, không để trình phát đọc file đã mất
-                          final pp = PhienPhat.ban;
-                          if (pp.video?.kenh == Chu.kDaTaiNut && pp.video?.ten == m.ten) pp.dong();
-                          await tv.xoa(m);
-                        }
-                      }),
-                ),
+              // 1.9.11: mục Đã tải chuyển vào Thư viện (ô Đã tải → TrangDaTaiK)
               Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text('${Chu.kSoTu}${_tu.isEmpty ? '' : ' · ${_tu.length} từ'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
               if (_tu.isEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text(Chu.kSoTuTrong, style: TextStyle(color: MauK.phu, fontSize: 13.5))),
               for (final t in _tu.take(50))

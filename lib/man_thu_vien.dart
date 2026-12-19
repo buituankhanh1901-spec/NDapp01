@@ -18,7 +18,9 @@ import 'hop_den.dart';
 import 'man_hinh_video.dart' show gioPhut;
 import 'man_hinh_youtube.dart' show moVideoYt, chuDeToi;
 import 'thu_vien.dart';
-import 'trang_k.dart' show MauK;
+import 'trang_k.dart' show MauK, chuaCuoi;
+import 'k_dich_vu.dart' show TaiVeK, MucTai;
+import 'dong_co.dart';
 import 'phien_phat.dart';
 import 'youtube.dart';
 
@@ -160,6 +162,86 @@ class _OThuVienState extends State<OThuVien> {
             const SizedBox(width: 10),
             _o('oRiengTu', Icons.lock_outline, Chu.riengTu, Chu.daKhoa, () => _di(ManRiengTu(dich: widget.dich)), tim: true),
           ]),
+          const SizedBox(height: 10),
+          // 1.9.11: file tải về nằm trong Thư viện (trước là mục riêng ở cuối trang Của tôi)
+          ListenableBuilder(
+            listenable: TaiVeK.ban,
+            builder: (_, __) {
+              final tv = TaiVeK.ban;
+              final phu = tv.dangTai.isNotEmpty ? '${Chu.kDangTaiNgan} ${tv.dangTai.length}' : '${tv.daTai.length} file';
+              return Row(children: [_o('oDaTai', Icons.download_done_rounded, Chu.kDaTai, phu, () => _di(TrangDaTaiK(dich: widget.dich)))]);
+            },
+          ),
+        ]),
+      );
+}
+
+/// 1.9.11: Thư viện → Đã tải: video / âm thanh đã tải (đang tải thì có thanh tiến độ, huỷ được).
+class TrangDaTaiK extends StatelessWidget {
+  final String dich;
+  const TrangDaTaiK({super.key, this.dich = 'vi'});
+
+  Future<void> _phat(BuildContext context, MucTai m) async {
+    HopDen.thaoTac('Phát file đã tải ${m.id}');
+    // 1.9.9 MT1: mở bằng trình phát đầy đủ như file trong máy
+    final id = await ThuVienApi.dangKy(m.uri, m.ten, Chu.kDaTaiNut);
+    if (!context.mounted) return;
+    if (id.isNotEmpty) {
+      await moTep(context, id: id, ten: m.ten, nhan: Chu.kDaTaiNut, dich: dich);
+      return;
+    }
+    try {
+      await DongCo.kenh.invokeMethod('phatTep', {'uri': m.uri, 'ten': m.ten, 'ms': 0});
+    } catch (e) {
+      HopDen.loi('Phát file: $e');
+    }
+    if (context.mounted) baoNhe(context, m.amThanh ? Chu.kDangNgheTep : Chu.kDangPhatTep);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: MauK.nen,
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _dauMan(context, Chu.kDaTai),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: TaiVeK.ban,
+              builder: (context, _) {
+                final tv = TaiVeK.ban;
+                return ListView(key: const Key('dsDaTai'), padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + chuaCuoi()), children: [
+                  for (final m in tv.dangTai)
+                    ListTile(
+                      key: Key('dangTai_${m.ma}'),
+                      leading: const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                      title: Text(m.ten.isEmpty ? m.id : m.ten, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: LinearProgressIndicator(value: m.pt / 100, color: MauK.cam, backgroundColor: MauK.the2),
+                      trailing: IconButton(tooltip: Chu.kHuyTai, icon: const Icon(Icons.close), onPressed: () => tv.huy(m.ma)),
+                    ),
+                  if (tv.daTai.isEmpty && tv.dangTai.isEmpty)
+                    const Padding(padding: EdgeInsets.all(32), child: Center(child: Icon(Icons.download_outlined, size: 48, color: MauK.phu))),
+                  for (final m in tv.daTai)
+                    ListTile(
+                      key: Key('daTai_${m.ma}'),
+                      leading: Icon(m.amThanh ? Icons.music_note_outlined : Icons.movie_outlined, color: MauK.phu),
+                      title: Text(m.ten.isEmpty ? m.id : m.ten, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${m.amThanh ? Chu.kChiAmThanh : Chu.kVideo} · ${m.moTa}${m.byte > 0 ? ' · ${(m.byte / 1048576).toStringAsFixed(0)} MB' : ''}',
+                          style: const TextStyle(color: MauK.phu, fontSize: 12.5)),
+                      onTap: () => _phat(context, m),
+                      trailing: IconButton(
+                          tooltip: Chu.kXoaTep,
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            if (!await hoiChac(context, Chu.kHoiXoaTep)) return;
+                            // 1.9.9 X28: đang phát đúng file này → tắt trước khi xoá
+                            final pp = PhienPhat.ban;
+                            if (pp.video?.kenh == Chu.kDaTaiNut && pp.video?.ten == m.ten) pp.dong();
+                            await tv.xoa(m);
+                          }),
+                    ),
+                ]);
+              },
+            ),
+          ),
         ]),
       );
 }
