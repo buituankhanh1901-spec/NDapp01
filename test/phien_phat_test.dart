@@ -378,7 +378,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('menu_tiep')));
     await t.pumpAndSettle();
-    expect(PhienPhat.ban.hangCho.single.id, v.id);
+    // 1.9.9 MN4: menu của chính video đang phát → không xếp nó vào hàng chờ của nó (trước đây xếp → hết bài phát lại bài cũ)
+    expect(PhienPhat.ban.hangCho, isEmpty);
+    expect(find.text('Video này đang phát'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

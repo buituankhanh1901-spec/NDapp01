@@ -82,7 +82,11 @@ extension _Dot2 on _ManHinhPhatState {
       builder: (ctx) => StatefulBuilder(builder: (ctx, lai) {
         hen ??= Timer.periodic(const Duration(milliseconds: 700), (t) async {
           final d = await ThuVienApi.dsTv();
-          if (!ctx.mounted) return;
+          if (!ctx.mounted) {
+            t.cancel(); // 1.9.9 QN: màn/bảng đã bị huỷ (không đóng theo cách thường) → thôi dò TV, không chạy ngầm mãi
+            ThuVienApi.dungTimTv();
+            return;
+          }
           lai(() {
             ds = d;
             if (t.tick > 18) tim = false;

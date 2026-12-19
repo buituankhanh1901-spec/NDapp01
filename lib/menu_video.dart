@@ -33,6 +33,7 @@ Future<void> moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', St
   await showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
+    isScrollControlled: true, // 1.9.9 MN9: bảng cao vừa đủ mọi mục (trước bị giới hạn 9/16 màn → mục cuối khuất)
     backgroundColor: const Color(0xFF2A2B30),
     builder: (ctx) {
       void dongRoi(void Function() f) {
@@ -94,6 +95,7 @@ void _moVoiCheDo(BuildContext context, VideoYt v, CheDoMo c, String goc, String 
 
 void _phatTiep(BuildContext context, VideoYt v, String goc, String dich) {
   if (PhienPhat.ban.khung == null) return _moVoiCheDo(context, v, CheDoMo.thuong, goc, dich, null); // N1
+  if (PhienPhat.ban.id == v.id) return baoNhanh(context, Chu.dangPhatVideoNay); // 1.9.9 MN4: không xếp video đang phát vào hàng chờ của chính nó
   PhienPhat.ban.themHangCho(v);
   baoNhanh(context, '${Chu.daThemHangCho} (${PhienPhat.ban.hangCho.length})');
 }
@@ -103,6 +105,7 @@ Future<void> chonDanhSach(BuildContext context, VideoYt v) async {
   final m = await KhoRieng.danhSach();
   if (!context.mounted) return;
   final ten = await showModalBottomSheet<String>(
+    isScrollControlled: true,
     context: context,
     useSafeArea: true,
     backgroundColor: const Color(0xFF2A2B30),
@@ -443,10 +446,7 @@ class _ManHinhDanhSachState extends State<ManHinhDanhSach> {
     HopDen.thaoTac('${tron ? 'Trộn bài' : 'Phát tất cả'} "${_xemSau ? Chu.xemSau : widget.ten}" (${_ds.length} video)');
     final ds = [..._ds];
     if (tron) ds.shuffle(); // mục 13
-    PhienPhat.ban.hangCho
-      ..clear()
-      ..addAll(ds.skip(1));
-    moVideoYt(context, ds.first, goc: widget.goc, dich: widget.dich);
+    phatDanhSachYt(context, ds, 0, goc: widget.goc, dich: widget.dich);
   }
 
   @override
@@ -481,10 +481,10 @@ class _ManHinhDanhSachState extends State<ManHinhDanhSach> {
                 ]),
               ),
               if (_ds.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Text(Chu.dsTrong, textAlign: TextAlign.center, style: TextStyle(color: MauYt.chuPhu))),
-              for (final v in _ds)
+              for (final (i, v) in _ds.indexed)
                 DongVideo(
                   v: v,
-                  onTap: () => moVideoYt(context, v, goc: widget.goc, dich: widget.dich),
+                  onTap: () => phatDanhSachYt(context, _ds, i, goc: widget.goc, dich: widget.dich), // 1.9.9 DS1
                   cuoi: IconButton(tooltip: Chu.boKhoiDs, icon: const Icon(Icons.close, color: MauYt.chuPhu), onPressed: () => _bo(v)),
                 ),
             ],

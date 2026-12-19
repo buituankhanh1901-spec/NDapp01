@@ -178,6 +178,7 @@ object TrinhPhatGoc {
     fun mo(ctx: Context, vid: String, batDauMs: Long, xong: (Map<String, Any?>) -> Unit) {
         val p = tao(ctx)
         val luot = ++luotMo
+        chinh.removeCallbacks(tatHan); if (nen || tuNen) NhatKy.tt("Đổi bài: giữ phát nền")   // NỀN2
         p.stop(); p.clearMediaItems(); loi = ""; id = vid; rong = 0; cao = 0; live = false   // P2
         batDichVu(ctx)                                                                      // A2
         NhatKy.tt("Trình phát không quảng cáo: lấy luồng $vid")
@@ -251,6 +252,7 @@ object TrinhPhatGoc {
         val t = KhoTep.lay(ctx, id) ?: return xong(mapOf("ok" to false, "loi" to "khongThayFile"))
         val p = tao(ctx)
         ++luotMo
+        chinh.removeCallbacks(tatHan); if (nen || tuNen) NhatKy.tt("Đổi bài: giữ phát nền")   // NỀN2
         p.stop(); p.clearMediaItems(); loi = ""; this.id = id; rong = 0; cao = 0; live = false; phatCuoi = null
         batDichVu(ctx)
         Thread {
@@ -430,13 +432,25 @@ object TrinhPhatGoc {
         if (!nen) { hinh(false); NhatKy.tt("Quay lại app → bật lại hình") }
     }
 
+    // 1.9.9 NỀN2 (luồng kiểm 2 tìm ra): đổi bài = đóng video cũ rồi mở video mới ngay. Trước đây đóng là tắt hẳn Phát nền
+    //  và dừng dịch vụ phát nền, rồi mở bài mới bật lại dịch vụ — nhưng lúc app đang nền Android KHÔNG cho bật lại
+    //  (lỗi "Bật dịch vụ phát nền") → bài kế không phát khi tắt màn hình. Giờ: đóng chỉ dừng video; tắt nền + dịch vụ
+    //  hoãn 3 giây, mở bài mới trong lúc đó thì huỷ hoãn → giữ nguyên dịch vụ, Phát nền và chế độ chỉ tiếng.
+    private var ctxTat: Context? = null
+    private val tatHan = Runnable {
+        val c = ctxTat ?: return@Runnable
+        if (nen) datNen(c, false)
+        tuNen = false; hinh(false)
+        if (dvChay) { try { c.stopService(Intent(c, PhatNenService::class.java)) } catch (_: Throwable) {}; dvChay = false }
+        NhatKy.tt("Đã đóng video: tắt phát nền")
+    }
+
     fun dong(ctx: Context) {
         luotMo++
         LongTieng.dung("đóng video")
-        if (nen) datNen(ctx, false)
-        tuNen = false; hinh(false)
         player?.stop(); player?.clearMediaItems(); id = ""; loi = ""
-        if (dvChay) { try { ctx.stopService(Intent(ctx, PhatNenService::class.java)) } catch (_: Throwable) {}; dvChay = false }
+        ctxTat = ctx.applicationContext
+        chinh.removeCallbacks(tatHan); chinh.postDelayed(tatHan, 3000)
     }
 }
 

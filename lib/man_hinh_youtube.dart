@@ -46,12 +46,19 @@ class MauYt {
 
 /// Mở một video trong app. tuDich = bấm Dịch luôn (đường Chia sẻ từ app YouTube).
 Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', String dich = 'vi', int ms = 0, bool tuDich = false, CheDoMo cheDo = CheDoMo.thuong, bool lui = false}) async {
+  PhienPhat.ban.moNgoaiHangCho(v.id, lui: lui); // 1.9.9 X8
   HopDen.thaoTac('Mở video ${v.id}${tuDich ? ' (chia sẻ, tự dịch)' : ''}${cheDo != CheDoMo.thuong ? ' (${cheDo.name})' : ''}${v.live ? ' (trực tiếp)' : ''}');
   if (v.live) {
+    // 1.9.9 X15: đang có video ở thanh phát nhỏ → đóng lại (ghi chỗ đang xem), không để hai tiếng phát chồng nhau
+    final pp = PhienPhat.ban;
+    if (pp.khung != null) {
+      if (pp.video != null) LichSu.ghi(pp.video!, pp.ms);
+      HopDen.ghi('TT', 'Mở live → đóng video ở thanh phát nhỏ ${pp.video?.id}');
+      pp.dong();
+    }
     // 1.7.7: video đang phát trực tiếp → màn xem live riêng (xem trễ 30 giây, phụ đề khớp từng câu)
     final rl = MaterialPageRoute<void>(settings: const RouteSettings(name: 'live'), builder: (_) => ManHinhLive(video: v, goc: goc, dich: dich));
-    final ht = ModalRoute.of(context);
-    final tuPhat = (ht?.settings.name == 'phat' || ht?.settings.name == 'live') && ht!.isCurrent;
+    final tuPhat = _veManPhat(context);
     final nv = tuPhat ? Navigator.of(context) : (khoaDieuHuong.currentState ?? Navigator.of(context));
     await (tuPhat ? nv.pushReplacement(rl) : nv.push(rl));
     return;
@@ -59,8 +66,7 @@ Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', Stri
   // 1.9.0: file (mã tep_) không có phụ đề sẵn → bản dịch lưu theo tiếng 'auto' (Whisper tự nhận tiếng)
   final pd = PhienPhat.ban.pd?.id == v.id ? PhienPhat.ban.pd! : PhuDeVideo(id: v.id, ten: v.ten, ma: v.id.startsWith('tep_') ? 'auto' : '');
   final r = MaterialPageRoute<void>(settings: const RouteSettings(name: 'phat'), builder: (_) => ManHinhPhat(pd: pd, batDauMs: ms, dich: dich, goc: goc, video: v, tuDich: tuDich, cheDo: cheDo));
-  final route = ModalRoute.of(context);
-  final tuManPhat = (route?.settings.name == 'phat' || route?.settings.name == 'live') && route!.isCurrent;
+  final tuManPhat = _veManPhat(context);
   // 1.7.9: nhớ video vừa rời để nút Video trước quay lại được (bấm Video trước thì không ghi thêm)
   // 1.9.2: ghi cả khi mở video mới từ Trang chủ, Tìm kiếm, Thư viện… (trước chỉ ghi khi chuyển ngay trong màn phát)
   final cu = PhienPhat.ban.video;
@@ -71,6 +77,29 @@ Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', Stri
   final nav = tuManPhat ? Navigator.of(context) : (khoaDieuHuong.currentState ?? Navigator.of(context));
   // đang ở màn phát mà mở video khác → thay màn (không chồng nhiều màn phát)
   await (tuManPhat ? nav.pushReplacement(r) : nav.push(r));
+}
+
+/// Đang gọi từ màn phát / màn live? Có bảng (bánh răng, menu ⋮…) đang mở trên màn đó thì đóng bảng trước.
+/// 1.9.9 L6: trước đây chỉ tính khi màn phát ở trên cùng → bài tự chuyển lúc đang mở bảng thì chồng thêm màn phát thứ hai.
+bool _veManPhat(BuildContext context) {
+  final route = ModalRoute.of(context);
+  final la = route != null && route.isActive && (route.settings.name == 'phat' || route.settings.name == 'live');
+  if (la && !route.isCurrent) Navigator.of(context).popUntil((r) => r == route);
+  return la;
+}
+
+/// 1.9.9 DS1 / X8: phát một danh sách (album, danh sách phát của kênh, Xem sau, danh sách tự tạo) từ bài [tu];
+/// các bài sau nó vào hàng chờ đúng thứ tự. Hàng chờ được đánh dấu "từ danh sách" để mở video khác ngoài danh sách thì bỏ.
+void phatDanhSachYt(BuildContext context, List<VideoYt> ds, int tu, {String goc = 'en', String dich = 'vi'}) {
+  if (tu < 0 || tu >= ds.length) return;
+  final p = PhienPhat.ban;
+  p.doiHangCho++;
+  p.hangCho
+    ..clear()
+    ..addAll(ds.skip(tu + 1));
+  p.hangChoTuDs = false;
+  moVideoYt(context, ds[tu], goc: goc, dich: dich);
+  p.hangChoTuDs = p.hangCho.isNotEmpty; // đặt sau khi gọi: moVideoYt kiểm tra X8 ngay lúc gọi
 }
 
 class ManHinhYoutube extends StatefulWidget {

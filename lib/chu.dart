@@ -362,6 +362,7 @@ class Chu {
   static const hoanTac = 'Hoàn tác';
   static const tatSau = 'Tắt sau';
   static const hangCho = 'Hàng chờ';
+  static const dangPhatVideoNay = 'Video này đang phát';
   static const chuaCoLienQuan = 'Chưa tải được video liên quan.';
   static const tatVideo = 'Tắt video';
   static const moLaiVideo = 'Mở lại video';

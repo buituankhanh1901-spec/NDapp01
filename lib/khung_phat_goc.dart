@@ -60,8 +60,13 @@ abstract class LoiPhatGoc {
 }
 
 class LoiPhatThat implements LoiPhatGoc {
+  /// 1.9.9 L12: video của trình phát này — lệnh đóng gửi kèm, lõi chỉ đóng nếu đang là video đó
+  /// (lệnh đóng tới muộn của video cũ không được tắt nhầm video mới).
+  LoiPhatThat([this.vid = '', this.luot = 0]);
+  final String vid;
+  final int luot; // số lượt mở (tăng dần) — lõi chỉ đóng nếu đúng lượt đang mở
   @override
-  Future<Map> mo(String id, int ms) async => (await DongCo.kenh.invokeMethod<Map>('pgMo', {'id': id, 'ms': ms})) ?? const {'ok': false, 'loi': 'không trả lời'};
+  Future<Map> mo(String id, int ms) async => (await DongCo.kenh.invokeMethod<Map>('pgMo', {'id': id, 'ms': ms, if (luot > 0) 'luot': luot})) ?? const {'ok': false, 'loi': 'không trả lời'};
   @override
   Future<Map?> trangThai() => DongCo.kenh.invokeMethod<Map>('pgTrangThai');
   @override
@@ -75,7 +80,7 @@ class LoiPhatThat implements LoiPhatGoc {
   @override
   Future<String> thuNho(int rong, int cao) async => (await DongCo.kenh.invokeMethod<String>('thuNho', {'rong': rong, 'cao': cao})) ?? 'khongHoTro';
   @override
-  void dong() => DongCo.kenh.invokeMethod('pgDong');
+  void dong() => DongCo.kenh.invokeMethod('pgDong', luot > 0 ? {'id': vid, 'luot': luot} : null);
   @override
   void tocDo(double t) => DongCo.kenh.invokeMethod('pgTocDo', {'tocDo': t});
 }
@@ -105,6 +110,8 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
   final List<StreamSubscription> _nghe = [];
   Timer? _hoi;
   bool _dong = false;
+  static int _dem = 0; // L12: số lượt tạo trình phát
+  final int _so;
   int? _tex;
   int _ms = 0;
   int _am = 100;
@@ -150,7 +157,8 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
   }
 
   KhungPhatTuDong(this.id, int batDauMs, {LoiPhatGoc? loi, this.taoDuPhong = taoKhungYoutube, this.nhip = const Duration(milliseconds: 100)})
-      : loi_ = loi ?? LoiPhatThat() {
+      : _so = ++_dem,
+        loi_ = loi ?? LoiPhatThat(id, _dem) {
     _ms = batDauMs;
     _mo(batDauMs);
   }
@@ -164,7 +172,8 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
       r = {'ok': false, 'loi': '$e'};
     }
     if (_dong) {
-      loi_.dong(); // G3
+      // G3. 1.9.9 L12: đã có trình phát khác mở sau (video khác, hoặc mở lại đúng video này) → không gửi lệnh đóng tới muộn
+      if (_so == _dem) loi_.dong();
       return;
     }
     if (r['ok'] != true) {
@@ -214,7 +223,7 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
     _docDoNet(r, laKetQuaMo: true);
     HopDen.ghi('TT', 'Trình phát không quảng cáo mở sau ${DateTime.now().difference(t0).inMilliseconds}ms');
     loi_.amLuong(_am);
-    if (_tocDo != 1) loi_.tocDo(_tocDo);
+    loi_.tocDo(_tocDo); // 1.9.9 L5: gửi cả 1x — trình phát dùng chung còn giữ tốc độ của video trước
     _doi.value++;
     _hoi = Timer.periodic(nhip, (_) => _hoiTrangThai());
   }
@@ -344,6 +353,7 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
 
   @override
   void tuaToi(int ms) {
+    if (_dong) return; // 1.9.9 L13: khung đã đóng không được điều khiển lõi đang phát video khác
     _ms = ms;
     final d = _duPhong;
     if (d != null) return d.tuaToi(ms);
@@ -361,6 +371,7 @@ class KhungPhatTuDong implements KhungPhat, KhungPhatThem, BaoHet, CoDoNet, CoTh
 
   @override
   void chay(bool co) {
+    if (_dong) return; // 1.9.9 L13
     _chay = co;
     if (_duPhong == null) loi_.chay(co);
     _doi.value++;

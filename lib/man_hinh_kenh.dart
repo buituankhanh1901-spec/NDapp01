@@ -627,6 +627,27 @@ class _GioiThieuState extends State<_GioiThieu> with AutomaticKeepAliveClientMix
 }
 
 // ---------------- KN7 trang danh sách phát ----------------
+/// 1.9.9 L9: danh sách phát nhiều trang (album dài) — trước chỉ các bài đã tải ở trang này vào hàng chờ.
+/// Giờ tải nốt các trang sau ở nền (tối đa 20 trang) rồi nối vào cuối hàng chờ; người dùng đã mở video khác
+/// (hàng chờ không còn là của danh sách này) thì dừng.
+Future<void> _noiTrangSau(String url, String? tiep, List<VideoYt> daCo, {bool tron = false}) async {
+  final p = PhienPhat.ban;
+  final luot = p.doiHangCho;
+  final co = {for (final v in daCo) v.id};
+  var trang = tiep;
+  for (var n = 0; trang != null && n < 20; n++) {
+    final r = await NguonThem.danhSachPhat(url, trang: trang);
+    if (p.doiHangCho != luot) return; // đã mở video ngoài danh sách / danh sách khác / tắt video (dong cũng tăng doiHangCho)
+    final moi = ((r?['muc'] as List?) ?? const []).map((m) => LocVideo.daLam(VideoYt.tuMap(m as Map))).where((v) => co.add(v.id)).toList();
+    if (tron) moi.shuffle();
+    if (moi.isEmpty && r == null) return;
+    p.hangCho.addAll(moi);
+    if (moi.isNotEmpty) p.hangChoTuDs = true;
+    HopDen.ghi('TT', 'Danh sách phát: nối thêm ${moi.length} bài trang sau vào hàng chờ (${p.hangCho.length})');
+    trang = r?['tiep'] as String?;
+  }
+}
+
 class ManHinhDsPhat extends StatefulWidget {
   final DsPhatYt d;
   final String goc, dich;
@@ -675,17 +696,20 @@ class _ManHinhDsPhatState extends State<ManHinhDsPhat> {
     }
   }
 
+  /// 1.9.9 DS1: chạm một video trong danh sách phát (album) → phát nó, các video phía sau vào hàng chờ theo đúng thứ tự.
+  void _phatTu(int i) {
+    HopDen.thaoTac('Phát danh sách ${widget.d.ten} từ video ${i + 1}/${_video.length}');
+    phatDanhSachYt(context, _video, i, goc: widget.goc, dich: widget.dich);
+    _noiTrangSau(widget.d.url, _tiep, [..._video]);
+  }
+
   void _phatTatCa({bool tron = false}) {
     if (_video.isEmpty) return;
     HopDen.thaoTac('${tron ? 'Trộn bài' : 'Phát tất cả'} danh sách ${widget.d.ten} (${_video.length} video)');
     final ds = [..._video];
     if (tron) ds.shuffle(); // KN9
-    final p = PhienPhat.ban;
-    p.hangCho.clear();
-    for (final v in ds.skip(1)) {
-      p.themHangCho(v);
-    }
-    moVideoYt(context, ds.first, goc: widget.goc, dich: widget.dich);
+    phatDanhSachYt(context, ds, 0, goc: widget.goc, dich: widget.dich);
+    _noiTrangSau(widget.d.url, _tiep, ds, tron: tron);
   }
 
   @override
@@ -736,7 +760,7 @@ class _ManHinhDsPhatState extends State<ManHinhDsPhat> {
                   ),
                 ]),
               ),
-              for (final v in _video) DongVideo(v: v, onTap: () => moVideoYt(context, v, goc: widget.goc, dich: widget.dich)),
+              for (final (i, v) in _video.indexed) DongVideo(v: v, onTap: () => _phatTu(i)),
               if (_loi)
                 Padding(
                   padding: const EdgeInsets.all(24),

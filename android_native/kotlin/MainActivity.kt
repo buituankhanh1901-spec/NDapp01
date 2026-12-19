@@ -15,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 
 /** Cầu nối với giao diện Flutter: xin quyền, xin phép thu tiếng, bật/tắt dịch vụ. */
 class MainActivity : FlutterActivity() {
+    private var luotMoPg = -1   // 1.9.9 L12: lượt của lệnh pgMo gần nhất (lệnh đóng của lượt cũ tới muộn bị bỏ qua)
     private val maChup = 41
     private val maQuyen = 42
     private var choKetQua: MethodChannel.Result? = null
@@ -250,6 +251,7 @@ class MainActivity : FlutterActivity() {
                     "pgMo" -> {
                         val tex = TrinhPhatGoc.beVe(this, flutterEngine.renderer)
                         val vid = call.argument<String>("id") ?: ""
+                        luotMoPg = call.argument<Int>("luot") ?: -1   // 1.9.9 L12
                         if (KhoTep.laTep(vid)) TrinhPhatGoc.moTepPhat(this, vid, (call.argument<Number>("ms") ?: 0).toLong()) { m -> r.success(m + ("tex" to tex)) }   // 1.9.0
                         else TrinhPhatGoc.mo(this, vid, (call.argument<Number>("ms") ?: 0).toLong()) { m -> r.success(m + ("tex" to tex)) }
                     }
@@ -258,7 +260,7 @@ class MainActivity : FlutterActivity() {
                     "pgChay" -> { TrinhPhatGoc.chay(call.argument<Boolean>("co") ?: true); r.success(null) }
                     "pgAmLuong" -> { TrinhPhatGoc.amLuong(call.argument<Number>("phanTram")?.toInt() ?: 100); r.success(null) }
                     "pgNen" -> { TrinhPhatGoc.datNen(this, call.argument<Boolean>("co") ?: false); r.success(null) }
-                    "pgDong" -> { TrinhPhatGoc.dong(this); r.success(null) }
+                    "pgDong" -> { val l = call.argument<Int>("luot"); if (l == null || luotMoPg < 0 || l == luotMoPg) TrinhPhatGoc.dong(this) else NhatKy.tt("Bỏ lệnh đóng tới muộn (lượt $l, đang mở lượt $luotMoPg)"); r.success(null) }   // 1.9.9 L12
                     // 1.7.3
                     "pgDoNet" -> { NguonYoutube.caoChon = call.argument<Number>("cao")?.toInt() ?: 0; r.success(null) }      // A6 (giao diện mở lại đúng chỗ)
                     "xoayNgang" -> { requestedOrientation = if (call.argument<Boolean>("co") == true) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -278,7 +280,7 @@ class MainActivity : FlutterActivity() {
                     "taiHuy" -> { TaiVideo.huy(call.argument("ma") ?: ""); r.success(null) }
                     "taiTienDo" -> r.success(TaiVideo.tienDo())
                     "taiXoa" -> r.success(TaiVideo.xoa(this, call.argument("uri") ?: ""))
-                    "phatTep" -> { TrinhPhatGoc.moTep(this, call.argument("uri") ?: "", call.argument("ten") ?: "", (call.argument<Number>("ms") ?: 0).toLong()); r.success(null) }
+                    "phatTep" -> { luotMoPg = -1; TrinhPhatGoc.moTep(this, call.argument("uri") ?: "", call.argument("ten") ?: "", (call.argument<Number>("ms") ?: 0).toLong()); r.success(null) }
                     "dsBanDich" -> chayNen(r) { (ChayDichBai.thuMuc(this).listFiles() ?: emptyArray()).filter { it.name.endsWith(".json") }
                         .map { mapOf("ten" to it.name, "id" to it.name.take(11), "byte" to it.length(), "sua" to it.lastModified()) } }
                     "xoaBanDich" -> chayNen(r) {

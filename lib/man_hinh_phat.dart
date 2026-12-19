@@ -314,7 +314,7 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
     final v = _videoKe;
     if (v == null) return;
     HopDen.thaoTac('Bấm Video tiếp theo: ${v.id}');
-    if (_pp.hangCho.isNotEmpty && _pp.hangCho.first.id == v.id) _pp.hangCho.removeAt(0);
+    if (_pp.hangCho.isNotEmpty && _pp.hangCho.first.id == v.id) _pp.layDauHangCho();
     moVideoYt(context, v, goc: widget.goc, dich: widget.dich);
   }
 
@@ -405,7 +405,12 @@ class _ManHinhPhatState extends State<ManHinhPhat> {
         xem: v?.xem ?? 0);
   }
 
-  Future<void> _ghiLichSu() => LichSu.ghi(_video, _ms);
+  // 1.9.9 L8: lúc nền bài đã tự chuyển sang video khác mà màn này chưa kịp đổi → ghi bài ĐANG phát (không ghi video cũ lên đầu Lịch sử)
+  Future<void> _ghiLichSu() async {
+    final dang = _pp.video;
+    if (dang != null && dang.id != _video.id) return LichSu.ghi(dang, _pp.ms);
+    await LichSu.ghi(_video, _ms);
+  }
 
   Future<void> _layPhuDe() async {
     if (_laTep) return; // 1.9.0 P1

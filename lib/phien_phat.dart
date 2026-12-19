@@ -28,6 +28,17 @@ import 'youtube.dart';
 /// Điều hướng chung (thanh phát nhỏ mở lại màn phát từ bất kỳ màn nào).
 final khoaDieuHuong = GlobalKey<NavigatorState>();
 
+/// 1.9.9 NỀN1: nghe app quay lại từ nền để đưa màn phát sang video đã tự phát tiếp lúc chạy nền.
+class _NgheVongDoi with WidgetsBindingObserver {
+  _NgheVongDoi(this.p);
+  final PhienPhat p;
+  void gan() => WidgetsBinding.instance.addObserver(this);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) p.veTuNen();
+  }
+}
+
 class PhienPhat extends ChangeNotifier {
   static final ban = PhienPhat._();
   PhienPhat._();
@@ -158,6 +169,7 @@ class PhienPhat extends ChangeNotifier {
       HopDen.ghi('TT', 'Mở lại video đang phát ${v.id} ở ${ms ~/ 1000}s');
       return k;
     }
+    final nenCu = them?.nen ?? false; // 1.9.9 L3: đang Phát nền → bài mới cũng Phát nền (lõi cũng giữ, gửi lại cho chắc)
     _dongKhung();
     lapLai = false; // mục 7: lặp lại chỉ cho video đang xem
     final db = DichBai.ban;
@@ -171,7 +183,8 @@ class PhienPhat extends ChangeNotifier {
     khung = kk;
     final t = them;
     tocDo = tocRieng[v.id] ?? _tocChung; // Đ4
-    if (t != null && tocDo != 1) t.tocDo(tocDo);
+    if (t != null && nenCu) t.datNen(true);
+    if (t != null) t.tocDo(tocDo); // 1.9.9 L5: gửi cả 1x (trình phát dùng chung giữ tốc độ của video trước)
     if (t != null && canBang) _guiCanBang(true);
     if (t != null) {
       DongCoKenh.goi('pgGiaiMa', {'che': giaiMa, 'napLai': false});
@@ -190,6 +203,10 @@ class PhienPhat extends ChangeNotifier {
   }
 
   void _doiViTri(int m) {
+    // 1.9.9 L4: trình phát thật báo hết bằng sự kiện (BaoHet) → cờ "đã báo hết" trước không bao giờ được gỡ;
+    //  người dùng tua lại / Huỷ rồi xem lại tới cuối thì lần hết sau bị bỏ qua. Giờ: sau khi hết, vị trí đổi (tua, phát lại) là gỡ cờ
+    //  (lúc đứng ở cuối bài trình phát báo mãi một vị trí; lõi chỉ báo "hết" khi chuyển từ đang phát sang hết nên không báo trùng).
+    if (_daBaoHet && khung is BaoHet && (m - ms).abs() > 500) _daBaoHet = false;
     ms = m;
     final t = them;
     if (t != null && khung is! BaoHet) {
@@ -219,7 +236,7 @@ class PhienPhat extends ChangeNotifier {
       return;
     }
     if (hangCho.isNotEmpty) {
-      final v = hangCho.removeAt(0);
+      final v = layDauHangCho();
       HopDen.ghi('TT', 'Hết video → phát tiếp trong hàng chờ: ${v.id} (còn ${hangCho.length})');
       _phatTiep(v);
       return;
@@ -253,6 +270,17 @@ class PhienPhat extends ChangeNotifier {
     });
   }
 
+  /// NỀN1: mở app lại → màn phát (nếu còn mở) chuyển sang video đang phát thật.
+  void veTuNen() {
+    final v = _choDoiMan;
+    _choDoiMan = null;
+    if (v == null || video?.id != v.id) return; // trong lúc nền đã sang video khác nữa → lần sau xử lý
+    final f = moTiepTrenMan;
+    if (!manMo || f == null) return;
+    HopDen.ghi('TT', 'Mở app lại → màn phát sang video ${v.id} (đã tự phát lúc chạy nền)');
+    f(v);
+  }
+
   /// 1.9.4: video sắp tự phát tiếp (đang đếm 5 giây) — màn phát vẽ màn kết thúc theo biến này.
   VideoYt? sapTiep;
   static const msDemTiep = 5000;
@@ -278,12 +306,36 @@ class PhienPhat extends ChangeNotifier {
     if (bao && co) _bao();
   }
 
+  // 1.9.9 NỀN1: app đang chạy nền (tắt màn hình, phát nền) → máy không vẽ khung hình nên không đổi màn được.
+  //  Trước đây vẫn gọi đổi màn → lệnh đứng chờ tới khi mở app lại → bài kế KHÔNG phát.
+  //  Giờ: đổi video ngay ở trình phát (như khi đang ở thanh nhỏ), nhớ video đó; mở app lên thì màn phát tự sang video này
+  //  (màn mới dùng lại trình phát đang chạy, không phát lại từ đầu).
+  static bool Function() dangChayNen = () {
+    final s = WidgetsBinding.instance.lifecycleState;
+    return s != null && s != AppLifecycleState.resumed;
+  };
+  VideoYt? _choDoiMan;
+  _NgheVongDoi? _ngheVd;
+
   void _phatTiep(VideoYt v) {
     final f = moTiepTrenMan;
-    if (manMo && f != null) {
+    final nen = dangChayNen();
+    if (manMo && f != null && !nen) {
       f(v);
     } else {
+      if (manMo && nen) {
+        _choDoiMan = v;
+        _ngheVd ??= _NgheVongDoi(this)..gan();
+        HopDen.ghi('TT', 'Đang chạy nền → đổi video ngay ở trình phát: ${v.id}, mở app lên sẽ sang màn video này');
+      }
       LichSu.ghi(video!, ms);
+      final cu = video!; // 1.9.9 L7: bài tự chuyển lúc nền / thanh nhỏ cũng vào "Video trước"
+      if (cu.id != v.id) {
+        daQua
+          ..removeWhere((x) => x.id == cu.id)
+          ..add(cu);
+        if (daQua.length > 30) daQua.removeAt(0);
+      }
       moKhung(v, 0, taoKhungMacDinh);
       pd = null;
       NguonThem.thongTin(v.id).then((t) {
@@ -461,7 +513,35 @@ class PhienPhat extends ChangeNotifier {
     video = null;
     pd = null;
     hangCho.clear();
+    doiHangCho++;
     datHenGio(0);
+    _bao();
+  }
+
+  // 1.9.9 X8: hàng chờ đến từ một danh sách phát (album, Xem sau, danh sách tự tạo). Người dùng mở một video
+  //  ngoài danh sách đó (Trang chủ, Tìm kiếm…) → bỏ phần còn lại, để bài sau đó là video liên quan chứ không bị kéo về album cũ.
+  //  Không bỏ khi: mở bài lấy từ hàng chờ, mở lại bài đang phát, bấm Video trước, mở bài đang nằm trong hàng chờ.
+  bool hangChoTuDs = false;
+  /// Tăng mỗi khi hàng chờ được làm mới hoặc bị bỏ (để việc nối trang sau của danh sách cũ biết mà dừng).
+  int doiHangCho = 0;
+  String? _layTuHangCho;
+
+  /// Lấy bài đầu hàng chờ (tự phát tiếp, nút Video tiếp theo).
+  VideoYt layDauHangCho() {
+    final v = hangCho.removeAt(0);
+    _layTuHangCho = v.id;
+    if (hangCho.isEmpty) hangChoTuDs = false;
+    return v;
+  }
+
+  void moNgoaiHangCho(String id, {bool lui = false}) {
+    if (lui) return;
+    if (id == _layTuHangCho || id == video?.id || hangCho.any((x) => x.id == id)) return;
+    doiHangCho++; // L9: việc nối trang sau của danh sách cũ dừng lại
+    if (!hangChoTuDs) return;
+    HopDen.ghi('TT', 'Mở video ngoài danh sách phát → bỏ ${hangCho.length} bài còn lại của danh sách');
+    hangCho.clear();
+    hangChoTuDs = false;
     _bao();
   }
 
@@ -611,6 +691,7 @@ class PhienPhat extends ChangeNotifier {
       _henLuc = DateTime.now().add(Duration(minutes: phut));
       _hen = Timer(Duration(minutes: phut), () {
         HopDen.ghi('TT', 'Hẹn giờ tắt: hết $phut phút → tạm dừng');
+        _dungDem(bao: false); // 1.9.9 X5: đang đếm 5 giây phát tiếp thì huỷ luôn, không tự phát bài mới sau khi đã tắt
         them?.chay(false);
         henGio = 0;
         _henLuc = null;
@@ -646,11 +727,14 @@ class PhienPhat extends ChangeNotifier {
   @visibleForTesting
   void datLai() {
     _dongKhung();
+    _choDoiMan = null;
     video = null;
     pd = null;
     _soManMo = 0;
     clip = false;
     hangCho.clear();
+    hangChoTuDs = false;
+    _layTuHangCho = null;
     _hen?.cancel();
     henGio = 0;
     tocDo = 1;

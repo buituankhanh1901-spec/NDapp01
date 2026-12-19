@@ -17,6 +17,7 @@ import 'man_hinh_video.dart' show gioPhut;
 import 'man_hinh_youtube.dart' show moVideoYt, chuDeToi;
 import 'thu_vien.dart';
 import 'trang_k.dart' show MauK;
+import 'phien_phat.dart';
 import 'youtube.dart';
 
 /// Đỏ của lỗi / xoá, nhạt hơn MauK.doK một chút để chữ nhỏ đọc rõ trên nền thẻ (4,5:1).
@@ -649,6 +650,10 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
       HopDen.ghi('TT', 'Riêng tư: app ra nền → khoá lại');
       if (_dangMenu && r != null) Navigator.of(context).popUntil((x) => x == r); // đóng bảng menu đang mở trên két
       ThuVienApi.khoa();
+      // 1.9.9 L11: video Riêng tư đang ở thanh phát nhỏ → đóng luôn (không để tên file hiện trên màn nhập PIN,
+      //  chạm thanh nhỏ mở lại video mà không cần PIN)
+      final pp = PhienPhat.ban;
+      if (pp.video?.kenh == Chu.riengTu && !pp.manMo) pp.dong();
       setState(() => (_mo = false, _pin = '', _sai = false));
     }
   }
