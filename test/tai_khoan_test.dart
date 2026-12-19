@@ -84,6 +84,9 @@ void main() {
     expect(goi, contains('tkKenh'));
     await t.tap(find.byKey(const Key('nutDangXuat')));
     await t.pumpAndSettle();
+    // 1.9.9 L2B-23: đăng xuất giờ hỏi lại trước
+    await t.tap(find.byKey(const Key('hoiDongY')));
+    await t.pumpAndSettle();
     expect(find.text('Chưa đăng nhập'), findsOneWidget);
     expect(goi.last, 'tkDangXuat');
   });

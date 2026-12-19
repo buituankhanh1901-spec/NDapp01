@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'cau_hinh.dart';
+import 'chu.dart';
 import 'thanh_phat_nho.dart';
 
 /// Màu của viên thông báo (sửa màu chỉ sửa ở đây).
@@ -181,4 +182,17 @@ class _VienBaoState extends State<_VienBao> with SingleTickerProviderStateMixin 
       ),
     );
   }
+}
+
+/// 1.9.9 L2B: hỏi lại trước việc không hoàn tác được (xoá file trong két, xoá danh sách, đăng xuất…).
+/// Trả true khi người dùng bấm [nut]; Huỷ / bấm ra ngoài → false.
+Future<bool> hoiChac(BuildContext context, String hoi, {String nut = Chu.xoa}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(content: Text(hoi), actions: [
+      TextButton(key: const Key('hoiHuy'), onPressed: () => Navigator.pop(c, false), child: const Text(Chu.huy)),
+      TextButton(key: const Key('hoiDongY'), onPressed: () => Navigator.pop(c, true), child: Text(nut)),
+    ]),
+  );
+  return r == true;
 }

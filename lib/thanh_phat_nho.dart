@@ -13,6 +13,7 @@
 //  T6 cỡ 140–340 rộng, giữ tỉ lệ 16:9   T7 nút "thanh" đưa về dạng thanh như cũ
 import 'package:flutter/material.dart';
 import 'chu.dart';
+import 'co_man.dart';
 import 'dong_co.dart';
 import 'hop_den.dart';
 import 'man_hinh_phat.dart';
@@ -41,7 +42,7 @@ class ThanhPhatNho extends StatelessWidget {
     final nav = khoaDieuHuong.currentState;
     if (v == null || nav == null) return;
     HopDen.thaoTac('Chạm thanh phát nhỏ → mở lại ${v.id}');
-    nav.push(MaterialPageRoute(settings: const RouteSettings(name: 'phat'), builder: (_) => ManHinhPhat(pd: p.pd ?? PhuDeVideo(id: v.id, ten: v.ten), batDauMs: p.ms, goc: p.goc, dich: p.dich, video: v)));
+    nav.push(MaterialPageRoute(settings: const RouteSettings(name: 'phat'), builder: (_) => ManHinhPhat(pd: p.pd?.id == v.id ? p.pd! : PhuDeVideo(id: v.id, ten: v.ten), /* 1.9.9 HD1: phụ đề phải đúng video đang ở thanh nhỏ */ batDauMs: p.ms, goc: p.goc, dich: p.dich, video: v)));
   }
 
   void _tat() {
@@ -63,11 +64,13 @@ class ThanhPhatNho extends StatelessWidget {
           final cau = p.cauTai(p.ms);
           final duoi = MediaQuery.paddingOf(context).bottom; // T2
           final cd = chanDuoi.value;
+          // 1.9.9 L2B-25: màn ngang rộng → thẻ dưới chuyển thành thanh bên trái (rộng 84) → thanh phát nhỏ sát đáy, né thanh bên
+          final ben = cd > 0 && CoMan.thanhBen(context);
           if (noi.value) return _khungNoi(context, p, kh, t, dangChay);
           return Positioned(
-            left: cd > 0 ? 0 : 8,
+            left: ben ? 85 + MediaQuery.paddingOf(context).left : (cd > 0 ? 0 : 8),
             right: cd > 0 ? 0 : 8,
-            bottom: cd > 0 ? duoi + cd : duoi + 8,
+            bottom: ben ? duoi : (cd > 0 ? duoi + cd : duoi + 8),
             height: cd > 0 ? 62 : 70,
             child: Dismissible(
               key: ValueKey('mini_${v.id}'),

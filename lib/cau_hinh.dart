@@ -192,11 +192,11 @@ const List<({String ten, String gioiTinh, String tinhCach})> kGiongGemini = [
 
 /// Câu nghe thử theo cảm xúc.
 const Map<String, ({String ten, String cau})> kCauThuGiong = {
-  'vui': (ten: '😊 Vui', cau: 'Ôi, hôm nay vui quá! Mình đi chơi nhé!'),
-  'buon': (ten: '😢 Buồn', cau: 'Tôi nhớ những ngày đó lắm… giờ chẳng còn nữa.'),
-  'hoi': (ten: '❓ Hỏi', cau: 'Bạn thật sự muốn đi một mình sao?'),
-  'ngacnhien': (ten: '😮 Ngạc nhiên', cau: 'Cái gì cơ? Thật không thể tin được!'),
-  'nghiem': (ten: '📰 Nghiêm túc', cau: 'Sau đây là bản tin thời sự lúc tám giờ.'),
+  'vui': (ten: 'Vui', cau: 'Ôi, hôm nay vui quá! Mình đi chơi nhé!'),
+  'buon': (ten: 'Buồn', cau: 'Tôi nhớ những ngày đó lắm… giờ chẳng còn nữa.'),
+  'hoi': (ten: 'Hỏi', cau: 'Bạn thật sự muốn đi một mình sao?'),
+  'ngacnhien': (ten: 'Ngạc nhiên', cau: 'Cái gì cơ? Thật không thể tin được!'),
+  'nghiem': (ten: 'Nghiêm túc', cau: 'Sau đây là bản tin thời sự lúc tám giờ.'),
 };
 
 /// Nguồn tiếng: thêm nguồn mới = thêm một dòng (và xử lý bên Kotlin).

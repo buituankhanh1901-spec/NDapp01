@@ -123,13 +123,28 @@ object TrinhPhatGoc {
                     player?.let { it.seekToDefaultPosition(); it.prepare() }
                     return
                 }
+                // 1.9.9 MG1 (hộp đen 19/12): mất mạng chốc lát (tắt màn hình, đổi trạm, thang máy) → trước đây báo lỗi ngay,
+                //  giao diện chuyển sang trình phát chính thức — trình phát đó không phát nền được nên nhạc tắt luôn.
+                //  Giờ: lỗi mạng thì chờ rồi thử lại ngay tại chỗ (giữ vị trí), tối đa ~2 phút; quá lâu mới báo lỗi.
+                val loiMang = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                if (loiMang && thuMang < 40 && id.isNotEmpty()) {
+                    thuMang++
+                    if (thuMang == 1) NhatKy.tt("Mất mạng khi phát → chờ có mạng rồi phát tiếp tại chỗ (${e.errorCodeName})")
+                    val luot = luotMo
+                    chinh.postDelayed({ if (luot == luotMo) player?.prepare() }, 3000)
+                    return
+                }
+                if (loiMang) NhatKy.tt("Mất mạng quá lâu (${thuMang * 3} giây) → báo lỗi")
                 loi = "${e.errorCodeName}: ${e.cause?.message ?: e.message ?: ""}".take(200)
                 NhatKy.loi("Trình phát không quảng cáo: $loi")                 // P1
             }
             override fun onPositionDiscontinuity(cu: Player.PositionInfo, moi: Player.PositionInfo, lyDo: Int) {
                 if (lyDo == Player.DISCONTINUITY_REASON_SEEK || lyDo == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) LongTieng.baoTua()   // L21
             }
-            override fun onIsPlayingChanged(dangChay: Boolean) { doiChay?.invoke(dangChay) }    // A4
+            override fun onIsPlayingChanged(dangChay: Boolean) {
+                if (dangChay && thuMang > 0) { NhatKy.tt("Có mạng lại → phát tiếp (sau ${thuMang} lần thử)"); thuMang = 0 }   // MG1
+                doiChay?.invoke(dangChay)
+            }    // A4
             override fun onTracksChanged(tr: androidx.media3.common.Tracks) {
                 boGiai = tr.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it).codecs } } ?: ""
             }
@@ -179,6 +194,7 @@ object TrinhPhatGoc {
         val p = tao(ctx)
         val luot = ++luotMo
         chinh.removeCallbacks(tatHan); if (nen || tuNen) NhatKy.tt("Đổi bài: giữ phát nền")   // NỀN2
+        thuMang = 0
         p.stop(); p.clearMediaItems(); loi = ""; id = vid; rong = 0; cao = 0; live = false   // P2
         batDichVu(ctx)                                                                      // A2
         NhatKy.tt("Trình phát không quảng cáo: lấy luồng $vid")
@@ -437,6 +453,7 @@ object TrinhPhatGoc {
     //  (lỗi "Bật dịch vụ phát nền") → bài kế không phát khi tắt màn hình. Giờ: đóng chỉ dừng video; tắt nền + dịch vụ
     //  hoãn 3 giây, mở bài mới trong lúc đó thì huỷ hoãn → giữ nguyên dịch vụ, Phát nền và chế độ chỉ tiếng.
     private var ctxTat: Context? = null
+    @Volatile private var thuMang = 0   // MG1: số lần thử lại vì mất mạng của video đang phát
     private val tatHan = Runnable {
         val c = ctxTat ?: return@Runnable
         if (nen) datNen(c, false)

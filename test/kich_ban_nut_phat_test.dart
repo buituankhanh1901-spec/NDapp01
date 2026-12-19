@@ -125,6 +125,8 @@ void main() {
   });
 
   Future<void> moMenu(WidgetTester t) async {
+    // menu không đóng vì chạm vào nền mờ trong 0,25 giây đầu (đồng hồ thật) — chờ như người dùng thật
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
     await hienNut(t, 'menuDangXem');
     await t.tap(find.byKey(const Key('menuDangXem')));
     await t.pumpAndSettle();

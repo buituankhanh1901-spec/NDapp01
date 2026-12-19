@@ -17,6 +17,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'bao_nhe.dart';
+import 'phien_phat.dart';
 import 'package:flutter/services.dart';
 import 'cai_dat_ai.dart';
 import 'cai_dat_phien_dich.dart';
@@ -267,7 +268,8 @@ class _ManHinhLiveState extends State<ManHinhLive> {
     _anBao?.cancel();
     _goi('liveDung'); // LI5
     _goi('liveNgungDoc');
-    _goi('pgDong');
+    // 1.9.9 L2B-1: Xem lại / mở video khác từ Live → màn video mới đã dùng trình phát trước khi màn này đóng → không đóng nhầm
+    if (PhienPhat.ban.khung == null) _goi('pgDong');
     if (_toan) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -279,6 +281,11 @@ class _ManHinhLiveState extends State<ManHinhLive> {
   @override
   Widget build(BuildContext context) {
     final video = _khungVideo();
+    // 1.9.9 X31: xoay ngang → video chiếm cả màn (như màn phát video), không đẩy nội dung tràn khỏi màn
+    final cm = MediaQuery.sizeOf(context);
+    if (!_toan && cm.width > cm.height && cm.height < 480) { // điện thoại xoay ngang (máy tính bảng ngang vẫn đủ chỗ)
+      return Scaffold(backgroundColor: Colors.black, body: Center(child: video));
+    }
     if (_toan) {
       return PopScope(
         canPop: false,
@@ -379,7 +386,23 @@ class _ManHinhLiveState extends State<ManHinhLive> {
             child: _tex != null
                 ? Texture(key: const Key('textureLive'), textureId: _tex!)
                 : _loiMo.isNotEmpty
-                    ? Center(child: Text(Chu.khongPhatDuoc, style: const TextStyle(color: Colors.white)))
+                    ? Center(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(Chu.khongPhatDuoc, style: const TextStyle(color: Colors.white)),
+                        const SizedBox(height: 10),
+                        // 1.9.9 L2B-12: mở live lỗi (mất mạng…) → có nút Thử lại, không phải thoát ra vào lại
+                        TextButton.icon(
+                          key: const Key('nutThuLaiLive'),
+                          style: TextButton.styleFrom(foregroundColor: Colors.white),
+                          onPressed: () {
+                            HopDen.thaoTac('Thử lại mở live ${widget.video.id}');
+                            setState(() => _loiMo = '');
+                            _mo();
+                          },
+                          icon: const Icon(Icons.refresh),
+                          label: const Text(Chu.thuLai),
+                        ),
+                      ]))
                     : const Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))),
           ),
           if (_toan && _dich) Positioned(left: 24, right: 24, bottom: 24, child: _phuDeTrenHinh()),

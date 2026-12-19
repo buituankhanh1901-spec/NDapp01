@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dich_song_ngu/dong_co.dart';
 import 'package:dich_song_ngu/man_hinh_phat.dart';
 import 'package:dich_song_ngu/man_hinh_youtube.dart';
+import 'package:dich_song_ngu/thanh_phat_nho.dart';
 import 'package:dich_song_ngu/phien_phat.dart';
 import 'package:dich_song_ngu/youtube.dart';
 import 'package:dich_song_ngu/khung_phat_goc.dart';
@@ -268,6 +269,30 @@ void main() {
     moVideoYt(c, vX2, lui: true);
     await t.pumpAndSettle();
     expect(p.hangCho.map((v) => v.id), [vB.id, vC.id, vD.id], reason: 'bấm Video trước giữ album');
+    await t.pumpWidget(const SizedBox());
+    p.dong();
+  });
+
+  // HD1 (hộp đen 19/12): bài B bị YouTube chặn nên chưa có phụ đề, phụ đề của bài A còn sót → chạm thanh nhỏ (hiện B) lại mở A
+  testWidgets('HD1 thanh nhỏ hiện bài B (chưa có phụ đề) → chạm vào mở đúng bài B, không mở bài trước', (t) async {
+    final p = PhienPhat.ban;
+    p.moKhung(vA, 0, KhungGoc.taoGoc);
+    p.pd = PhuDeVideo(id: vA.id, ten: vA.ten);
+    p.moKhung(vB, 0, KhungGoc.taoGoc); // B mở nhưng lấy phụ đề lỗi
+    expect(p.pd, isNull, reason: 'phụ đề bài A không được sót cho bài B');
+    await t.pumpWidget(MaterialApp(
+      navigatorKey: khoaDieuHuong,
+      builder: (_, c) => Stack(children: [c!, const ThanhPhatNho()]),
+      home: const Scaffold(body: SizedBox()),
+    ));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Bài B'), findsWidgets);
+    await t.tap(find.byKey(const Key('thanhPhatNho')));
+    await t.pumpAndSettle();
+    expect(p.id, vB.id);
+    final man = t.widget<ManHinhPhat>(find.byType(ManHinhPhat));
+    expect(man.video?.id ?? man.pd.id, vB.id);
+    expect(man.pd.id, vB.id);
     await t.pumpWidget(const SizedBox());
     p.dong();
   });

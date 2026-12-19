@@ -468,7 +468,7 @@ void main() {
     await t.enterText(find.byKey(const Key('oKhoaEleven')), 'sk_eleven_bimat');
     await t.tap(find.byKey(const Key('nutTaiGiong')));
     await t.pumpAndSettle();
-    await t.tap(find.text('😮 Ngạc nhiên'));
+    await t.tap(find.text('Ngạc nhiên'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.byKey(const Key('ngheThu_v_nam')), 200, scrollable: cuonDoc());
     await t.ensureVisible(find.byKey(const Key('ngheThu_v_nam')));
@@ -682,6 +682,9 @@ void main() {
     expect(find.text('Nexora = Nexora'), findsNothing);
     expect(daGoi.lastWhere((c) => c.method == 'xoaThuatNgu').arguments['goc'], 'en');
     await t.tap(find.byKey(const Key('nutXoaHetThuatNgu')));
+    await t.pumpAndSettle();
+    // 1.9.9 L2B-9: xoá hết giờ hỏi lại trước → bấm Xoá trong hộp hỏi
+    await t.tap(find.byKey(const Key('hoiDongY')));
     await t.pumpAndSettle();
     expect(find.text(Chu.soTrong), findsOneWidget);
     await t.tap(find.text(Chu.dong));

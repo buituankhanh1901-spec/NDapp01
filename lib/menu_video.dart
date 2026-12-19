@@ -19,7 +19,22 @@ void baoNhanh(BuildContext context, String chu) {
   baoNhe(context, chu);
 }
 
+/// 1.9.9 X30: bấm ⋮ hai lần nhanh → không mở hai lần; chạm thứ hai rơi vào nền mờ ngay sau khi mở không đóng mất menu.
+///  Cờ chỉ giữ trong lúc menu ĐANG CHUẨN BỊ (đọc Xem sau…) — bảng hiện lên là thả cờ, nên không thể kẹt.
+bool _menuDangMo = false;
+DateTime _lucMoMenu = DateTime(2000);
+
 Future<void> moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', String dich = 'vi', void Function(CheDoMo)? apDungTaiCho}) async {
+  if (_menuDangMo) return;
+  _menuDangMo = true;
+  try {
+    await _moMenuVideo(context, v, goc: goc, dich: dich, apDungTaiCho: apDungTaiCho);
+  } finally {
+    _menuDangMo = false;
+  }
+}
+
+Future<void> _moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', String dich = 'vi', void Function(CheDoMo)? apDungTaiCho}) async {
   HopDen.thaoTac('Mở menu ⋮ của ${v.id}');
   final xemSau = (await KhoRieng.xemSau()).any((x) => x.id == v.id);
   if (!context.mounted) return;
@@ -30,6 +45,8 @@ Future<void> moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', St
         minTileHeight: 52,
         onTap: bam,
       );
+  _lucMoMenu = DateTime.now();
+  _menuDangMo = false; // bảng sắp hiện: chạm thứ hai rơi vào nền mờ đã có PopScope lo
   await showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
@@ -41,7 +58,13 @@ Future<void> moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', St
         f();
       }
 
-      return Theme(
+      // X30: chạm vào nền mờ / nút Quay lại trong 0,25 giây đầu (thường là chạm thứ hai của cú bấm đúp) không đóng menu
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (daDong, _) {
+          if (!daDong && DateTime.now().difference(_lucMoMenu) > const Duration(milliseconds: 250)) Navigator.of(ctx).pop();
+        },
+        child: Theme(
         data: chuDeToi(),
         child: SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -79,7 +102,7 @@ Future<void> moMenuVideo(BuildContext context, VideoYt v, {String goc = 'en', St
                   })),
           ])),
         ),
-      );
+      ));
     },
   );
 }
@@ -438,6 +461,12 @@ class _ManHinhDanhSachState extends State<ManHinhDanhSach> {
 
   Future<void> _bo(VideoYt v) async {
     _xemSau ? await KhoRieng.doiXemSau(v) : await KhoRieng.boKhoiDs(widget.ten, v.id);
+    // 1.9.9 L2B-15: đang phát danh sách mà bỏ một bài → bỏ luôn bài đó khỏi hàng chờ (trước vẫn phát tới nó)
+    final pp = PhienPhat.ban;
+    if (pp.hangChoTuDs && pp.hangCho.any((x) => x.id == v.id)) {
+      pp.hangCho.removeWhere((x) => x.id == v.id);
+      HopDen.ghi('TT', 'Bỏ ${v.id} khỏi danh sách → bỏ khỏi hàng chờ (còn ${pp.hangCho.length})');
+    }
     _nap();
   }
 
@@ -462,6 +491,7 @@ class _ManHinhDanhSachState extends State<ManHinhDanhSach> {
                   tooltip: Chu.xoaDs,
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
+                    if (!await hoiChac(context, '${Chu.hoiXoaDs} “${widget.ten}”?')) return; // 1.9.9 L2B-8
                     await KhoRieng.xoaDs(widget.ten);
                     if (context.mounted) Navigator.of(context).maybePop();
                   },
@@ -535,6 +565,13 @@ class _ManHinhSoTayState extends State<ManHinhSoTay> {
                         onDismissed: (_) async {
                           await SoTay.xoa(c);
                           _nap();
+                          if (!context.mounted) return;
+                          // 1.9.9 L2B-21: vuốt nhầm → Hoàn tác
+                          baoNhe(context, Chu.daXoa, nut: Chu.hoanTac, bamNut: () async {
+                            HopDen.thaoTac('Hoàn tác xoá câu sổ tay');
+                            await SoTay.them(c);
+                            _nap();
+                          });
                         },
                         child: ListTile(
                           title: Text(c.vi.isNotEmpty ? c.vi : c.en, style: const TextStyle(fontSize: 15)),

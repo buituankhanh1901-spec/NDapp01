@@ -429,6 +429,7 @@ class _ManMayTinhState extends State<ManMayTinh> {
                 tooltip: Chu.xoa,
                 icon: const Icon(Icons.delete_outline, color: MauK.phu),
                 onPressed: () async {
+                  if (!await hoiChac(context, '${Chu.hoiXoaMay} “$host”?')) return; // 1.9.9 L2B-22
                   await ThuVienApi.xoaMay(host);
                   _nap();
                 })
@@ -655,6 +656,11 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
       final pp = PhienPhat.ban;
       if (pp.video?.kenh == Chu.riengTu && !pp.manMo) pp.dong();
       setState(() => (_mo = false, _pin = '', _sai = false));
+    } else if ((s == AppLifecycleState.paused || s == AppLifecycleState.hidden) && _mo && !_dangChep && !_dangChonTep) {
+      // 1.9.9 L2B-6: đang xem video Riêng tư (màn phát nằm trên két) mà ra nền → khoá MÀN két (quay lại phải nhập PIN);
+      //  không khoá lõi để video đang xem không đứt — rời hẳn két thì dispose khoá lõi như cũ.
+      HopDen.ghi('TT', 'Riêng tư: app ra nền khi đang xem video → khoá màn két, giữ video đang xem');
+      setState(() => (_mo = false, _pin = '', _sai = false));
     }
   }
 
@@ -772,17 +778,22 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
     _dangMenu = false;
     if (!_mo) return; // két đã khoá trong lúc bảng đang mở (app ra nền) → không làm gì
     if (c == 'ra') await ThuVienApi.duaRa(m.id);
-    if (c == 'xoa') await ThuVienApi.xoaRieng(m.id);
+    if (c == 'xoa') {
+      // 1.9.9 L2B-2: xoá trong két là mất hẳn file → hỏi lại
+      if (!mounted || !await hoiChac(context, '${Chu.hoiXoaRieng} “${m.ten}”?')) return;
+      if (!_mo) return;
+      await ThuVienApi.xoaRieng(m.id);
+    }
     if (c != null) _napDs();
   }
 
   Widget _banPhim() => LayoutBuilder(builder: (context, c) {
         // màn thấp / chữ to: phím nhỏ lại cho vừa, không tràn
         final s = ((c.maxHeight - 200 - MediaQuery.paddingOf(context).bottom) / 4 - 10).clamp(44.0, 68.0);
-        return _banPhimCo(s);
+        return _banPhimCo(s, thap: c.maxHeight < 420); // 1.9.9 X31: xoay ngang (màn rất thấp) → bỏ biểu tượng khoá cho vừa
       });
 
-  Widget _banPhimCo(double s) {
+  Widget _banPhimCo(double s, {bool thap = false}) {
     Widget phim(String k) => SizedBox(
           width: s,
           height: s,
@@ -796,8 +807,10 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
     final tieuDe = _coPin == false ? (_pinDau.isEmpty ? Chu.datMaPin : Chu.nhapLaiMaPin) : (_luot.dangCho ? Chu.thuLaiSau30 : Chu.nhapMaPin);
     return Column(children: [
       SizedBox(height: s < 60 ? 0 : 8),
-      Container(width: 64, height: 64, decoration: const BoxDecoration(color: MauK.timNen, shape: BoxShape.circle), child: const Icon(Icons.lock_outline, color: MauK.tim, size: 30)),
-      const SizedBox(height: 14),
+      if (!thap) ...[
+        Container(width: 64, height: 64, decoration: const BoxDecoration(color: MauK.timNen, shape: BoxShape.circle), child: const Icon(Icons.lock_outline, color: MauK.tim, size: 30)),
+        const SizedBox(height: 14),
+      ],
       Text(tieuDe, key: const Key('tieuDePin'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
       const SizedBox(height: 16),
       TweenAnimationBuilder<double>(
@@ -840,7 +853,13 @@ class _ManRiengTuState extends State<ManRiengTu> with WidgetsBindingObserver {
       backgroundColor: MauK.nen,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _dauMan(context, Chu.riengTu, phai: [
-          IconButton(key: const Key('nutKhoaLai'), tooltip: Chu.khoaLai, color: MauK.tim, icon: const Icon(Icons.lock_outline), onPressed: () => Navigator.of(context).maybePop()),
+          IconButton(key: const Key('nutKhoaLai'), tooltip: Chu.khoaLai, color: MauK.tim, icon: const Icon(Icons.lock_outline), onPressed: () {
+            // 1.9.9 KL1: khoá NGAY tại chỗ rồi mới rời màn (trước chỉ rời màn, khoá nhờ dispose — rời màn không được thì két vẫn mở)
+            HopDen.thaoTac('Bấm Khoá lại két Riêng tư');
+            ThuVienApi.khoa();
+            setState(() => (_mo = false, _pin = '', _sai = false));
+            Navigator.of(context).maybePop();
+          }),
           IconButton(key: const Key('nutThemRieng'), tooltip: Chu.themVideo, icon: const Icon(Icons.add), onPressed: _dangChep ? null : _themTuMay),
         ]),
         if (_dangChep) LinearProgressIndicator(key: const Key('tienDoChep'), value: _tienDo > 0 ? _tienDo : null, minHeight: 2, color: MauK.tim, backgroundColor: MauK.the2),

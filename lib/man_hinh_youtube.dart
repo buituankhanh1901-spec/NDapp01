@@ -46,6 +46,15 @@ class MauYt {
 
 /// Mở một video trong app. tuDich = bấm Dịch luôn (đường Chia sẻ từ app YouTube).
 Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', String dich = 'vi', int ms = 0, bool tuDich = false, CheDoMo cheDo = CheDoMo.thuong, bool lui = false}) async {
+  // 1.9.9 L2B-5: chạm cùng một video 2 lần nhanh (Thư viện chờ lõi 0,3 giây…) → không mở 2 màn phát chồng nhau
+  final bayGio = DateTime.now();
+  //  Chỉ bỏ khi màn phát của CHÍNH video đó vừa mở và vẫn đang ở trên cùng (thu nhỏ rồi mở lại ngay vẫn được).
+  final rc = _moCuoi.$3;
+  if (_moCuoi.$1 == '${v.id}|${v.live}' && bayGio.difference(_moCuoi.$2) < const Duration(milliseconds: 800) && rc != null && rc.isActive && rc.isCurrent) {
+    HopDen.ghi('TT', 'Bỏ lần mở trùng ${v.id} (chạm 2 lần nhanh)');
+    return;
+  }
+  _moCuoi = ('${v.id}|${v.live}', bayGio, null);
   PhienPhat.ban.moNgoaiHangCho(v.id, lui: lui); // 1.9.9 X8
   HopDen.thaoTac('Mở video ${v.id}${tuDich ? ' (chia sẻ, tự dịch)' : ''}${cheDo != CheDoMo.thuong ? ' (${cheDo.name})' : ''}${v.live ? ' (trực tiếp)' : ''}');
   if (v.live) {
@@ -60,6 +69,7 @@ Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', Stri
     final rl = MaterialPageRoute<void>(settings: const RouteSettings(name: 'live'), builder: (_) => ManHinhLive(video: v, goc: goc, dich: dich));
     final tuPhat = _veManPhat(context);
     final nv = tuPhat ? Navigator.of(context) : (khoaDieuHuong.currentState ?? Navigator.of(context));
+    _moCuoi = ('${v.id}|${v.live}', bayGio, rl);
     await (tuPhat ? nv.pushReplacement(rl) : nv.push(rl));
     return;
   }
@@ -76,8 +86,11 @@ Future<void> moVideoYt(BuildContext context, VideoYt v, {String goc = 'en', Stri
   }
   final nav = tuManPhat ? Navigator.of(context) : (khoaDieuHuong.currentState ?? Navigator.of(context));
   // đang ở màn phát mà mở video khác → thay màn (không chồng nhiều màn phát)
+  _moCuoi = ('${v.id}|${v.live}', bayGio, r);
   await (tuManPhat ? nav.pushReplacement(r) : nav.push(r));
 }
+
+(String, DateTime, Route<void>?) _moCuoi = ('', DateTime(2000), null);
 
 /// Đang gọi từ màn phát / màn live? Có bảng (bánh răng, menu ⋮…) đang mở trên màn đó thì đóng bảng trước.
 /// 1.9.9 L6: trước đây chỉ tính khi màn phát ở trên cùng → bài tự chuyển lúc đang mở bảng thì chồng thêm màn phát thứ hai.
@@ -404,15 +417,20 @@ class _ManHinhTimState extends State<ManHinhTim> {
         },
       );
 
+  // 1.9.9 L2B-4: mạng chậm, tìm từ mới (hoặc đổi/bỏ bộ lọc) khi lần trước chưa về → trước đây lần mới bị bỏ, ô ghi từ mới
+  //  mà kết quả là từ cũ. Giờ: lần tìm mới luôn chạy, kết quả về muộn của lần cũ bị bỏ qua. (Tải trang sau vẫn chờ.)
+  int _luotTim = 0;
+
   Future<void> _tim({bool tiep = false}) async {
-    if (_dangTai || (tiep && _tiep == null)) return;
+    if ((tiep && _dangTai) || (tiep && _tiep == null)) return;
+    final luot = ++_luotTim;
     setState(() {
       _dangTai = true;
       _loi = '';
     });
     final t0 = DateTime.now();
     final r = await NguonYt.timLoc(_daTim, _loc, trang: tiep ? _tiep : null);
-    if (!mounted) return;
+    if (!mounted || luot != _luotTim) return;
     if (NguonYt.vuaBoLoc) baoNhe(context, Chu.locTamHong);
     HopDen.ghi('TT',
         'Tìm "$_daTim"${tiep ? ' trang sau' : ''} (lọc: ${_loc.moTa}): ${r.ds.length} video, ${r.kenh.length} kênh, ${r.dsPhat.length} danh sách sau ${DateTime.now().difference(t0).inMilliseconds}ms');

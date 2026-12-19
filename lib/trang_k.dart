@@ -16,7 +16,8 @@ import 'co_man.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cau_hinh.dart';
 import 'chu.dart';
-import 'man_thu_vien.dart' show OThuVien;
+import 'man_thu_vien.dart' show OThuVien, moTep;
+import 'thu_vien.dart' show ThuVienApi;
 import 'dong_co.dart';
 import 'hop_den.dart';
 import 'ung_ho.dart' show NutUngHoDap;
@@ -65,6 +66,7 @@ const kCaoThanhThe = 60.0;
 /// C9: Đề xuất sạch (mặc định TẮT).
 class DeXuatSach {
   static bool bat = false;
+  static final doi = ValueNotifier<int>(0); // 1.9.9 L2B-18: đổi công tắc → Trang chủ tải lại ngay
   static Future<void> nap() async {
     try {
       bat = (await SharedPreferences.getInstance()).getBool('deXuatSach') ?? false;
@@ -78,6 +80,7 @@ class DeXuatSach {
     try {
       await (await SharedPreferences.getInstance()).setBool('deXuatSach', b);
     } catch (_) {}
+    doi.value++;
   }
 
   static List<VideoYt> loc(List<VideoYt> ds) {
@@ -343,12 +346,18 @@ class _TrangChuState extends State<_TrangChu> {
   void initState() {
     super.initState();
     AnK.doi.addListener(_anDoi);
+    DeXuatSach.doi.addListener(_sachDoi);
     _tai();
+  }
+
+  void _sachDoi() {
+    if (mounted) _tai();
   }
 
   @override
   void dispose() {
     AnK.doi.removeListener(_anDoi);
+    DeXuatSach.doi.removeListener(_sachDoi);
     super.dispose();
   }
 
@@ -648,7 +657,7 @@ class _TrangChuState extends State<_TrangChu> {
     final hang = <Widget>[
       if (xemTiep.isNotEmpty)
         HangK(key: const Key('hangXemTiep'), ten: Chu.xemTiep, cao: caoHang, o: [for (final m in xemTiep) OVideoK(v: m.v, rong: oRong, phan: m.phan, goc: widget.goc, dich: widget.dich, onTap: () => _mo(m.v, ms: m.ms))]),
-      if (dxCon.isNotEmpty) HangK(key: const Key('hangDeXuat'), ten: Chu.kKenhBan, cao: caoHang, o: [for (final v in dxCon.take(20)) OVideoK(v: v, rong: oRong, goc: widget.goc, dich: widget.dich, onTap: () => _mo(v))]),
+      if (dxCon.isNotEmpty) HangK(key: const Key('hangDeXuat'), ten: Chu.deXuat, /* L2B-27: hàng này gồm video kênh theo dõi + video liên quan tới video vừa xem → tên cũ "Kênh bạn theo dõi" sai */ cao: caoHang, o: [for (final v in dxCon.take(20)) OVideoK(v: v, rong: oRong, goc: widget.goc, dich: widget.dich, onTap: () => _mo(v))]),
       if (_th.isNotEmpty && rong) _luoi('hangThinhHanh', Chu.thinhHanh, _th.where((v) => v.id != nb?.id).take(24).toList()),
       if (_th.isNotEmpty && !rong) HangK(key: const Key('hangThinhHanh'), ten: Chu.thinhHanh, cao: 190, o: [for (final v in _th.where((v) => v.id != nb?.id).take(20)) OVideoK(v: v, rong: 220, goc: widget.goc, dich: widget.dich, onTap: () => _mo(v))]),
       if (_daDich.isNotEmpty) HangK(key: const Key('hangDaDich'), ten: Chu.daDich, cao: caoHang, o: [for (final v in _daDich.take(15)) OVideoK(v: v, rong: oRong, daDich: true, goc: widget.goc, dich: widget.dich, onTap: () => _mo(v))]),
@@ -737,6 +746,11 @@ class _TrangClipState extends State<_TrangClip> {
     pp.clip = true;
     _tamDung = false;
     final v = ds[_trang.clamp(0, ds.length - 1)];
+    final cu = pp.video; // 1.9.9 X21: video đang nghe ở thanh nhỏ bị Clip thay → ghi chỗ đang xem để Xem tiếp không mất
+    if (cu != null && !pp.clip && cu.id != v.id && pp.khung != null) {
+      LichSu.ghi(cu, pp.ms);
+      HopDen.ghi('TT', 'Mở Clip → dừng video ở thanh nhỏ ${cu.id} (đã ghi chỗ đang xem ${pp.ms ~/ 1000}s)');
+    }
     HopDen.ghi('TT', 'Clip tự phát ${v.id} (${_trang + 1}/${ds.length})');
     final k = pp.moKhung(v, 0, taoKhungMacDinh);
     pp.them?.chay(true);
@@ -1033,6 +1047,9 @@ class _QuanLyKenhState extends State<_QuanLyKenh> {
           if (mounted) setState(() {});
         },
         daDoi: () async {
+          // 1.9.9 L2B-10: bỏ / hoàn tác theo dõi → cập nhật danh sách NGAY từ máy (trước phải chờ tải lại cả trang qua mạng, mạng chậm tới 15 giây)
+          //  (cập nhật ngay nhờ KhoRieng.doiKenh → _doiTheoDoi; ở đây chỉ vẽ lại rồi tải lại video mới)
+          if (mounted) setState(() {});
           await c._tai();
           if (mounted) setState(() {});
         });
@@ -1048,6 +1065,7 @@ class _TrangKenh extends StatefulWidget {
 
 class _TrangKenhState extends State<_TrangKenh> {
   List<KenhYt> _kenh = [];
+  final _doiKenh = ValueNotifier<int>(0); // L2B-14: báo trang Quản lý kênh vẽ lại
   List<VideoYt>? _ds;
   Map<String, int> _moi = {}; // url kênh → số video mới (1.6.12 M2)
   int _soKenhTk = TaiKhoan.ban.soKenh;
@@ -1066,10 +1084,23 @@ class _TrangKenhState extends State<_TrangKenh> {
     super.initState();
     _tai();
     TaiKhoan.ban.addListener(_doiTk);
+    KhoRieng.doiKenh.addListener(_doiTheoDoi);
+  }
+
+  /// 1.9.9 L2B-10/16: theo dõi / bỏ theo dõi ở đâu cũng vậy → danh sách kênh, dải lọc đổi ngay (đọc từ máy, không chờ mạng)
+  Future<void> _doiTheoDoi() async {
+    final ds = await KhoRieng.kenh();
+    if (!mounted) return;
+    setState(() {
+      _kenh = ds;
+      _chonKenh.removeWhere((u) => !ds.any((k) => k.url == u));
+    });
+    _doiKenh.value++;
   }
 
   @override
   void dispose() {
+    KhoRieng.doiKenh.removeListener(_doiTheoDoi);
     TaiKhoan.ban.removeListener(_doiTk);
     _henTim?.cancel();
     _oTim.dispose();
@@ -1223,7 +1254,11 @@ class _TrangKenhState extends State<_TrangKenh> {
     }
     final them = await KhoRieng.nhapKenh(ds);
     if (mounted) baoNhe(context, '${Chu.takeoutDaThem} $them ${Chu.kenhChu}');
+    final dsMoi = await KhoRieng.kenh(); // 1.9.9 L2B-14: hiện kênh mới ngay (cả trang Quản lý kênh đang mở)
+    if (mounted) setState(() => _kenh = dsMoi);
+    _doiKenh.value++;
     await _tai();
+    _doiKenh.value++;
   }
 
   void _quanLy() {
@@ -1235,7 +1270,7 @@ class _TrangKenhState extends State<_TrangKenh> {
                 appBar: AppBar(title: const Text(Chu.kQuanLyKenh), actions: [
                   IconButton(key: const Key('nhapTakeoutQl'), tooltip: Chu.nhapTakeout, icon: const Icon(Icons.file_upload_outlined), onPressed: _nhapTakeout),
                 ]),
-                body: _QuanLyKenh(cha: this)))));
+                body: ValueListenableBuilder<int>(valueListenable: _doiKenh, builder: (_, __, ___) => _QuanLyKenh(cha: this))))));
   }
 
   @override
@@ -1372,6 +1407,17 @@ class _TrangToiState extends State<_TrangToi> {
   void initState() {
     super.initState();
     _tai();
+    LichSu.doi.addListener(_doiLs);
+  }
+
+  void _doiLs() {
+    if (mounted) _tai();
+  }
+
+  @override
+  void dispose() {
+    LichSu.doi.removeListener(_doiLs);
+    super.dispose();
   }
 
   Future<void> _tai() async {
@@ -1399,6 +1445,14 @@ class _TrangToiState extends State<_TrangToi> {
 
   Future<void> _phatTep(MucTai m) async {
     HopDen.thaoTac('Phát file đã tải ${m.id}');
+    // 1.9.9 MT1: mở bằng trình phát đầy đủ như file trong máy (trước chỉ phát ngầm: không có màn phát, không nút dừng,
+    //  thanh phát nhỏ không hiện dù thông báo bảo mở thanh phát nhỏ, và chiếm trình phát của video đang ở thanh nhỏ)
+    final id = await ThuVienApi.dangKy(m.uri, m.ten, Chu.kDaTaiNut);
+    if (!mounted) return;
+    if (id.isNotEmpty) {
+      await moTep(context, id: id, ten: m.ten, nhan: Chu.kDaTaiNut, dich: widget.dich);
+      return;
+    }
     try {
       await DongCo.kenh.invokeMethod('phatTep', {'uri': m.uri, 'ten': m.ten, 'ms': 0});
     } catch (e) {
@@ -1432,6 +1486,10 @@ class _TrangToiState extends State<_TrangToi> {
                   key: const Key('hangXemSau'),
                   ten: Chu.kXemSau,
                   phai: _xemSau.isEmpty ? null : '${_xemSau.length} video',
+                  // 1.9.9 L2B-7: bấm "N video" → trang Xem sau đầy đủ (Phát tất cả, Trộn bài, bỏ từng bài) như danh sách tự tạo
+                  bamPhai: () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => Theme(data: chuDeToi(), child: ManHinhDanhSach(ten: '', goc: widget.goc, dich: widget.dich))))
+                      .then((_) => _tai()),
                   o: _xemSau.isEmpty ? [const Center(child: Text(Chu.kChuaLuu, style: TextStyle(color: MauK.phu)))] : [for (final v in _xemSau) OVideoK(v: v, goc: widget.goc, dich: widget.dich, onTap: () => _mo(v))]),
               const Padding(padding: EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text(Chu.kDaTai, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
               for (final m in tv.dangTai)
@@ -1460,7 +1518,12 @@ class _TrangToiState extends State<_TrangToi> {
                                   TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(Chu.huy)),
                                   TextButton(onPressed: () => Navigator.pop(c, true), child: const Text(Chu.xoa)),
                                 ]));
-                        if (ok == true) await tv.xoa(m);
+                        if (ok == true) {
+                          // 1.9.9 X28: đang phát đúng file này (mở từ File đã tải) → tắt trước khi xoá, không để trình phát đọc file đã mất
+                          final pp = PhienPhat.ban;
+                          if (pp.video?.kenh == Chu.kDaTaiNut && pp.video?.ten == m.ten) pp.dong();
+                          await tv.xoa(m);
+                        }
                       }),
                 ),
               Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text('${Chu.kSoTu}${_tu.isEmpty ? '' : ' · ${_tu.length} từ'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
@@ -1478,6 +1541,13 @@ class _TrangToiState extends State<_TrangToi> {
                       onPressed: () async {
                         await SoTuK.xoa(t.tu);
                         _tai();
+                        if (!context.mounted) return;
+                        // 1.9.9 L2B-21: xoá nhầm một từ → Hoàn tác
+                        baoNhe(context, '${Chu.daXoa} ${t.tu}', nut: Chu.hoanTac, bamNut: () async {
+                          HopDen.thaoTac('Hoàn tác xoá từ ${t.tu}');
+                          await SoTuK.them(t);
+                          _tai();
+                        });
                       }),
                 ),
               const Padding(padding: EdgeInsets.fromLTRB(16, 18, 16, 6), child: Text(Chu.kKhac, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
@@ -1760,6 +1830,18 @@ class _TrangLichSuKState extends State<TrangLichSuK> {
     }
   }
 
+  /// LS2 + 1.9.9 L2B-20: xoá một video khỏi lịch sử, có Hoàn tác (đặt lại đúng chỗ cũ).
+  Future<void> _xoaLs(MucDaXem m) async {
+    setState(() => _ls?.remove(m));
+    await LichSu.xoaMuc(m.v.id);
+    if (!mounted) return;
+    baoNhe(context, Chu.daXoa, nut: Chu.hoanTac, bamNut: () async {
+      HopDen.thaoTac('Hoàn tác xoá lịch sử ${m.v.id}');
+      await LichSu.khoiPhuc(m);
+      _tai();
+    });
+  }
+
   Future<void> _xoaHet() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -1807,20 +1889,14 @@ class _TrangLichSuKState extends State<TrangLichSuK> {
                   direction: DismissDirection.horizontal,
                   background: const ColoredBox(color: Color(0xFF3A1416), child: Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 20), child: Icon(Icons.delete_outline, color: MauK.doK)))),
                   secondaryBackground: const ColoredBox(color: Color(0xFF3A1416), child: Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(right: 20), child: Icon(Icons.delete_outline, color: MauK.doK)))),
-                  onDismissed: (_) async {
-                    setState(() => ls.remove(m));
-                    await LichSu.xoaMuc(m.v.id);
-                  },
+                  onDismissed: (_) => _xoaLs(m),
                   child: Row(children: [
                     Expanded(child: _DongK(v: m.v, onTap: () => moVideoYt(context, m.v, goc: widget.goc, dich: widget.dich, ms: m.phan < 0.95 ? m.ms : 0))),
                     IconButton(
                       key: Key('xoaLs_${m.v.id}'),
                       tooltip: Chu.xoa,
                       icon: const Icon(Icons.close, color: MauK.phu),
-                      onPressed: () async {
-                        setState(() => ls.remove(m));
-                        await LichSu.xoaMuc(m.v.id);
-                      },
+                      onPressed: () => _xoaLs(m),
                     ),
                   ]),
                 ),

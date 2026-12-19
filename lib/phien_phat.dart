@@ -169,6 +169,7 @@ class PhienPhat extends ChangeNotifier {
       HopDen.ghi('TT', 'Mở lại video đang phát ${v.id} ở ${ms ~/ 1000}s');
       return k;
     }
+    if (_pdHien != null && _pdHien!.id != v.id) _pdHien = null; // 1.9.9 HD1: phụ đề của bài trước không được sót lại cho bài mới
     final nenCu = them?.nen ?? false; // 1.9.9 L3: đang Phát nền → bài mới cũng Phát nền (lõi cũng giữ, gửi lại cho chắc)
     _dongKhung();
     lapLai = false; // mục 7: lặp lại chỉ cho video đang xem

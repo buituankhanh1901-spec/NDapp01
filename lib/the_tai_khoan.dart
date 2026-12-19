@@ -53,7 +53,7 @@ class TheTaiKhoan extends StatelessWidget {
             margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: MauK.the, borderRadius: BorderRadius.circular(16)),
-            child: tk.daDangNhap ? _daVao(tk) : _chuaVao(context),
+            child: tk.daDangNhap ? _daVao(context, tk) : _chuaVao(context),
           );
         },
       );
@@ -78,7 +78,7 @@ class TheTaiKhoan extends StatelessWidget {
         ),
       ]);
 
-  Widget _daVao(TaiKhoan tk) => Column(children: [
+  Widget _daVao(BuildContext context, TaiKhoan tk) => Column(children: [
         Row(children: [
           CircleAvatar(radius: 22, backgroundColor: _mauAnh, child: Text(tk.chuDau, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
           const SizedBox(width: 12),
@@ -87,7 +87,9 @@ class TheTaiKhoan extends StatelessWidget {
             Text(tk.ten.isEmpty ? Chu.tkMacDinh : tk.ten, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             if (tk.email.isNotEmpty) Text(tk.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: MauK.phu)),
           ])),
-          IconButton(key: const Key('nutDangXuat'), tooltip: Chu.tkDangXuat, color: MauK.phu, icon: const Icon(Icons.logout), onPressed: tk.dangXuat),
+          IconButton(key: const Key('nutDangXuat'), tooltip: Chu.tkDangXuat, color: MauK.phu, icon: const Icon(Icons.logout), onPressed: () async {
+            if (await hoiChac(context, Chu.hoiDangXuat, nut: Chu.tkDangXuat)) await tk.dangXuat(); // 1.9.9 L2B-23
+          }),
         ]),
         const SizedBox(height: 12),
         Container(

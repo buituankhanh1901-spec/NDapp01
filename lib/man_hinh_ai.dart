@@ -193,7 +193,7 @@ class _ManHinhAiState extends State<ManHinhAi> {
         r.ok
             ? '${Chu.cauThuDai}\n→ ${r.kq}${r.conLai.isNotEmpty ? '\n${Chu.conLai}: "${r.conLai}"' : ''}\n(${r.ms} ms${r.camXuc.isNotEmpty ? ' · cảm xúc: ${r.camXuc}' : ''})'
             : r.kq,
-        if (r.ok && kMoHinhNho.hasMatch(c.modelDung)) '⚠ ${c.modelDung}: ${Chu.moHinhNho}.',
+        if (r.ok && kMoHinhNho.hasMatch(c.modelDung)) '${c.modelDung}: ${Chu.moHinhNho}.',
       ].join('\n');
     });
   }
@@ -224,7 +224,7 @@ class _ManHinhAiState extends State<ManHinhAi> {
             for (final (i, m) in r.ds.indexed)
               ListTile(
                 title: Text(m),
-                subtitle: kMoHinhNho.hasMatch(m) ? Text('⚠ ${Chu.moHinhNho}', style: TextStyle(color: Mau.chuLoi(context))) : (i < 3 ? const Text('⭐ ${Chu.nenDung}') : null),
+                subtitle: kMoHinhNho.hasMatch(m) ? Text(Chu.moHinhNho, style: TextStyle(color: Mau.chuLoi(context))) : (i < 3 ? const Text(Chu.nenDung) : null),
                 onTap: () => Navigator.pop(ctx, m),
               )
           ],

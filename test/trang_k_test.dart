@@ -359,6 +359,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('menu_tiep')), findsOneWidget);
     expect(find.byKey(const Key('menu_ds')), findsOneWidget);
+    // (1.9.9) menu bỏ qua chạm nền mờ trong 0,25 giây đầu (chạm thứ hai của cú bấm đúp) — chờ như người thật
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.tapAt(const Offset(10, 10));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('heroMenu')));

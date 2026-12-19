@@ -9,6 +9,7 @@
 //  NG2 tắt hết nguồn → vẫn cho lưu (live sẽ báo cần khoá), không chặn người dùng
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'bao_nhe.dart';
 import 'chu.dart';
 import 'trang_k.dart' show MauK;
 
@@ -218,6 +219,11 @@ class _ToNguonNgheState extends State<ToNguonNghe> {
               activeThumbColor: MauK.tim,
               activeTrackColor: MauK.timNen,
               onChanged: (b) {
+                // 1.9.9 L2B-24: không cho tắt nguồn cuối cùng (tắt hết thì live không có tiếng dịch mà không báo gì)
+                if (!b && _c.ds.where((x) => x.bat).length <= 1) {
+                  baoNhe(context, Chu.canMotNguon);
+                  return;
+                }
                 n.bat = b;
                 _bao();
               },

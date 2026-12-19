@@ -800,6 +800,7 @@ class _TimTrongKenhState extends State<TimTrongKenh> {
   final _o = TextEditingController();
   List<VideoYt> _kq = [];
   bool _dang = false, _da = false;
+  String _loi = ''; // 1.9.9 L2B-11: lỗi mạng ≠ không có kết quả
 
   Future<void> _tim() async {
     final q = _o.text.trim();
@@ -814,6 +815,7 @@ class _TimTrongKenhState extends State<TimTrongKenh> {
       _dang = false;
       _da = true;
       _kq = ds;
+      _loi = r.loi;
     });
   }
 
@@ -843,7 +845,14 @@ class _TimTrongKenhState extends State<TimTrongKenh> {
           ),
           body: _dang
               ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
-              : (_da && _kq.isEmpty)
+              : (_da && _kq.isEmpty && _loi.isNotEmpty)
+                  ? Center(
+                      key: const Key('kenhTimLoi'),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const Text(Chu.kTaiLoi, style: TextStyle(color: MauYt.chuPhu)),
+                        TextButton(key: const Key('kenhTimThuLai'), onPressed: _tim, child: const Text(Chu.thuLai)),
+                      ]))
+                  : (_da && _kq.isEmpty)
                   ? const Center(key: Key('kenhKhongKq'), child: Text(Chu.khongCoKq, style: TextStyle(color: MauYt.chuPhu)))
                   : ListView.builder(
                       key: const Key('dsTimKenh'),

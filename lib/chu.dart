@@ -31,7 +31,7 @@ class Chu {
   static const boTron = 'Bộ chỉnh âm thanh';
   static const tiengGocCot = 'Tiếng gốc';
   static const giongDichCot = 'Giọng dịch';
-  static const boTronGhiChu = 'Vạch màu là mức tiếng đang phát. Kéo thanh để chỉnh to nhỏ riêng từng bên. Trên khung nổi chạm 🎚 để chỉnh ngay khi đang xem. Dừng dịch thì âm lượng trở lại như cũ.';
+  static const boTronGhiChu = 'Vạch màu là mức tiếng đang phát. Kéo thanh để chỉnh to nhỏ riêng từng bên. Trên khung nổi chạm nút chỉnh âm để chỉnh ngay khi đang xem. Dừng dịch thì âm lượng trở lại như cũ.';
   static const boTronChuaChay = 'Bấm "Bắt đầu dịch" để chỉnh và xem mức tiếng.';
   static const mayDoc = 'Máy đọc';
   static const nguDieu = 'Ngữ điệu theo cảm xúc';
@@ -265,6 +265,8 @@ class Chu {
   static const khongTai = 'Không tải được. Kéo xuống để thử lại.';
   static const khongThay = 'Không thấy video nào.';
   static const thuLai = 'Thử lại';
+  static const daXoa = 'Đã xoá';
+  static const canMotNguon = 'Cần bật ít nhất một nguồn';
   static const daXoaTuan = 'Đã dọn bản dịch tuần trước';
   // nút dưới video (một chữ ngắn)
   static const nutDich = 'Dịch';
@@ -515,6 +517,11 @@ class Chu {
   static const nnHan = 'Tiếng Hàn';
   static const nnNhat = 'Tiếng Nhật';
   static const xoa = 'Xoá';
+  static const hoiXoaRieng = 'Xoá hẳn video khỏi két';
+  static const hoiXoaDs = 'Xoá danh sách';
+  static const hoiXoaThuatNgu = 'Xoá hết thuật ngữ AI đã học?';
+  static const hoiXoaMay = 'Xoá máy đã lưu';
+  static const hoiDangXuat = 'Đăng xuất tài khoản Google khỏi app?';
   static const kTrangChu = 'Trang chủ';
   static const kClip = 'Clip';
   static const kKenh = 'Kênh';

@@ -1,5 +1,6 @@
 // MÀN HÌNH PHIÊN DỊCH VIÊN: nghe bằng gì (Whisper/Vosk), khoá Groq, thể loại, xưng hô, từ điển riêng, xem skill.
 import 'package:flutter/material.dart';
+import 'bao_nhe.dart';
 import 'cai_dat_phien_dich.dart';
 import 'cau_hinh.dart';
 import 'chu.dart';
@@ -119,6 +120,7 @@ class _ManHinhPhienDichState extends State<ManHinhPhienDich> {
               TextButton(
                 key: const Key('nutXoaHetThuatNgu'),
                 onPressed: () async {
+                  if (!await hoiChac(context, Chu.hoiXoaThuatNgu)) return; // 1.9.9 L2B-9
                   await DongCo.xoaThuatNgu(widget.goc, widget.dich);
                   ds = await DongCo.soThuatNgu(widget.goc, widget.dich);
                   datLai(() {});

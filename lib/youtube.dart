@@ -184,6 +184,8 @@ class MucDaXem {
 
 class LichSu {
   static const toiDa = 200;
+  /// 1.9.9 L2B-17: tăng mỗi lần ghi lịch sử → hàng Lịch sử ở Của tôi tự cập nhật
+  static final doi = ValueNotifier<int>(0);
   static const _khoa = 'lichSuXem';
   static const _khoaTim = 'lichSuTim';
   static const _khoaGiu = 'giuBanDich';
@@ -211,8 +213,24 @@ class LichSu {
       ds.insert(0, MucDaXem(vv, ms, (luc ?? DateTime.now()).millisecondsSinceEpoch));
       final p = await SharedPreferences.getInstance();
       await p.setString(_khoa, jsonEncode(ds.take(toiDa).map((m) => m.map()).toList()));
+      doi.value++; // L2B-17
     } catch (e) {
       HopDen.loi('Ghi lịch sử xem: $e');
+    }
+  }
+
+  /// 1.9.9 L2B-20: Hoàn tác xoá một mục lịch sử → đặt lại đúng chỗ cũ (theo lúc xem).
+  static Future<void> khoiPhuc(MucDaXem m) async {
+    try {
+      final ds = await doc();
+      if (ds.any((x) => x.v.id == m.v.id)) return;
+      ds
+        ..add(m)
+        ..sort((a, b) => b.luc.compareTo(a.luc));
+      await (await SharedPreferences.getInstance()).setString(_khoa, jsonEncode(ds.take(toiDa).map((x) => x.map()).toList()));
+      doi.value++;
+    } catch (e) {
+      HopDen.loi('Khôi phục lịch sử: $e');
     }
   }
 
@@ -385,7 +403,11 @@ class KhoRieng {
     if (co) ds.insert(viTri.clamp(0, ds.length), k);
     await (await _p).setString(_kenh, jsonEncode(ds.map((x) => x.map()).toList()));
     HopDen.thaoTac('${co ? 'Theo dõi' : 'Bỏ theo dõi'} kênh ${k.ten}');
+    doiKenh.value++;
   }
+
+  /// 1.9.9 L2B-10/16: tăng mỗi lần theo dõi / bỏ theo dõi ở BẤT KỲ đâu (trang video, trang kênh, quản lý) → thẻ Kênh cập nhật ngay
+  static final doiKenh = ValueNotifier<int>(0);
 
   // ---------- 1.7.3.8 mục 14: nhập kênh từ Google Takeout (subscriptions.csv) ----------
   //  TK1 đọc cột Channel Id / Channel Url / Channel Title (tiêu đề tiếng Việt hay tiếng Anh đều được, cột theo thứ tự cũng được)
@@ -548,9 +570,11 @@ class KhoRieng {
 
   /// Thêm video vào danh sách (tạo mới nếu chưa có). Trả false nếu đã có sẵn trong danh sách đó.
   static Future<bool> themVaoDs(String ten, VideoYt v) async {
-    final t = ten.trim();
+    var t = ten.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (t.isEmpty) return false;
     final m = await danhSach();
+    // 1.9.9 L2B-27: "Nhạc" và " nhạc " là cùng một danh sách → dùng danh sách đã có (giữ tên cũ)
+    t = m.keys.firstWhere((k) => k.trim().toLowerCase() == t.toLowerCase(), orElse: () => t);
     final ds = m.putIfAbsent(t, () => []);
     if (ds.any((x) => x.id == v.id)) return false;
     ds.add(v);
@@ -739,7 +763,8 @@ class LocVideo {
   static final Map<String, VideoYt> _boNho = {}; // id → bản đã làm đẹp
   static final RegExp _coDau = RegExp(r'[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]', caseSensitive: false);
 
-  static VideoYt daLam(VideoYt v) => _boNho[v.id] ?? v;
+  // 1.9.9 L2B-19: tắt "Dịch tiêu đề" → không lấy lại bản đã dịch từ bộ nhớ nữa (trước Tìm kiếm/trang kênh vẫn hiện tiêu đề dịch)
+  static VideoYt daLam(VideoYt v) => dichTieuDe ? (_boNho[v.id] ?? v) : v;
 
   /// L2, L3: trả về danh sách mới (cùng thứ tự). Gọi sau khi đã hiện danh sách gốc.
   static Future<List<VideoYt>> lamDep(List<VideoYt> ds) async {

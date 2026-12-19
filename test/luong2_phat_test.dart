@@ -392,7 +392,9 @@ void main() {
   // ================= X8 =================
   // (luồng 1, 19/12) hàng chờ từ danh sách phát đã được bỏ khi mở video ngoài danh sách — xem kich_ban_a_test.dart A6/X8.
   // Bài này xếp hàng chờ TAY (Phát tiếp theo) — bỏ hay giữ khi mở video khác là việc chủ app chọn → tạm hoãn.
-  testWidgets('X8 hàng chờ của danh sách phát còn sót khi mở video khác ở Trang chủ', skip: true, (t) async {
+  // (luồng 1, chủ app chốt 19/12): hàng chờ tự xếp bằng "Phát tiếp theo" (themHangCho) được GIỮ khi mở video khác.
+  //  Hàng chờ từ album/danh sách thì bị bỏ — đã kiểm ở kich_ban_a_test (A6/X8, hangChoTuDs).
+  testWidgets('X8 hàng chờ tự xếp (Phát tiếp theo) được giữ khi mở video khác ở Trang chủ', (t) async {
     // phát danh sách: A đang phát, B, C trong hàng chờ (như _phatTu của man_hinh_kenh.dart)
     p.hangCho.clear();
     p.themHangCho(vB);
@@ -400,7 +402,8 @@ void main() {
     p.moKhung(vA, 0, KhungL2.tao);
     // người dùng mở video D ở Trang chủ (moVideoYt → ManHinhPhat.initState → moKhung)
     p.moKhung(vD, 0, KhungL2.tao);
-    expect(p.hangCho, isEmpty, reason: 'hàng chờ cũ của album vẫn còn ${p.hangCho.map((v) => v.ten).toList()} → hết D sẽ nhảy về album');
+    expect(p.hangCho.map((v) => v.id), [vB.id, vC.id]);
+    p.hangCho.clear();
   });
 
   // ================= A12 =================
